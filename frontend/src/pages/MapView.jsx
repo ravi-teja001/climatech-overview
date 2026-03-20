@@ -649,12 +649,13 @@ const MapView = () => {
                 data-testid="map-search-input"
               />
               {searchResults.length > 0 && (
-                <Card className="absolute top-full left-0 right-0 mt-2 rounded-xl overflow-hidden shadow-lg z-50">
+                <Card className="absolute top-full left-0 right-0 mt-2 rounded-xl overflow-hidden shadow-lg z-[100] bg-white" data-testid="search-results-dropdown">
                   <ScrollArea className="max-h-60">
                     {searchResults.map((result, index) => (
                       <button
                         key={index}
                         onClick={() => handleSearchResultClick(result)}
+                        data-testid={`search-result-${result.type}-${index}`}
                         className="w-full px-4 py-3 text-left hover:bg-[#E1F2E6] flex items-center gap-3 border-b border-[#E1F2E6] last:border-0"
                       >
                         <MapPin className="w-4 h-4 text-[#3F8F5E]" />
