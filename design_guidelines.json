@@ -1,0 +1,144 @@
+{
+  "project_name": "AgriGeo Dashboard",
+  "design_philosophy": {
+    "identity": "The Organic Data-Science Interface",
+    "core_concept": "Bridging the gap between raw earth and digital precision. The UI should feel like a high-tech command center situated in a forest. Clean, breathable, but data-dense when needed.",
+    "emotional_tone": "Trust, Growth, Precision, Sustainability",
+    "theme_strategy": "Nature-Inspired Light Mode (Default). Dark mode is 'Night Forest' (Deep greens/blues).",
+    "key_principles": [
+      "Map First: The map is the primary interface, not just a widget.",
+      "Drill-down Storytelling: Each click into a deeper geo-level reveals more granular data.",
+      "Organic Tech: Use rounded corners (lg/xl) but sharp 1px borders for precision.",
+      "Glassmorphism: Use frosted glass for floating controls over the map to maintain context."
+    ]
+  },
+  "typography": {
+    "font_family": {
+      "headings": "Manrope, sans-serif",
+      "body": "Inter, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scaling": {
+      "h1": "text-4xl md:text-5xl font-bold tracking-tight text-primary-900",
+      "h2": "text-3xl font-semibold tracking-tight",
+      "h3": "text-2xl font-medium text-primary-800",
+      "body_lg": "text-lg leading-relaxed text-slate-700",
+      "body_base": "text-base leading-relaxed text-slate-600",
+      "caption": "text-sm font-medium tracking-wide text-slate-500 uppercase"
+    }
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "DEFAULT": "#1A4D2E",
+        "50": "#F2F9F4",
+        "100": "#E1F2E6",
+        "200": "#C2E3CD",
+        "300": "#96CCAA",
+        "400": "#64AD80",
+        "500": "#3F8F5E",
+        "600": "#2D7046",
+        "700": "#1A4D2E",
+        "800": "#163D26",
+        "900": "#123220"
+      },
+      "secondary": {
+        "DEFAULT": "#D97706",
+        "50": "#FFFBEB",
+        "500": "#F59E0B",
+        "700": "#B45309"
+      },
+      "neutral": {
+        "surface": "#F5F7F2",
+        "glass": "rgba(255, 255, 255, 0.7)"
+      },
+      "status": {
+        "success": "#10B981",
+        "warning": "#F59E0B",
+        "error": "#EF4444",
+        "info": "#3B82F6"
+      }
+    },
+    "usage_rules": {
+      "background": "bg-[#F5F7F2]",
+      "cards": "bg-white border border-[#E1F2E6] shadow-sm hover:shadow-md transition-all",
+      "text_primary": "text-[#123220]",
+      "text_secondary": "text-[#3F8F5E]"
+    }
+  },
+  "layout_structure": {
+    "grid_system": "The 'Bento' Grid for Dashboard Summary. Full-screen relative container for Map View.",
+    "spacing": "Generous padding (p-6, p-8) for dashboard cards. Tight packing for map overlays.",
+    "z_index_layers": {
+      "base": "Map Layer (z-0)",
+      "overlay": "Floating Filters/Stats (z-10)",
+      "modal": "Project Details Panel (z-50)"
+    }
+  },
+  "components": {
+    "MapDrilldown": {
+      "description": "The core component. Needs to handle 4 zoom levels.",
+      "levels": [
+        "Level 0 (India): Aggregate Project Counts by State. Interaction: Click State -> Zoom Level 1.",
+        "Level 1 (State): District Clusters. Interaction: Click Cluster -> Zoom Level 2.",
+        "Level 2 (District): Individual Project Markers or Dense Heatmap. Interaction: Click Marker -> Zoom Level 3.",
+        "Level 3 (Village): Polygon Boundaries of fields/projects. Interaction: Click Polygon -> Open Detail Panel."
+      ],
+      "tech_notes": "Use 'react-leaflet'. Use 'useMapEvents' for zoom handling. Use 'react-leaflet-cluster' for district clustering."
+    },
+    "ProjectCard": {
+      "style": "Glassmorphism card with bottom 'frosted' area for stats.",
+      "content": "Icon + Title + Big Number + Mini Trend Chart (Sparkline)."
+    },
+    "FloatingPanel": {
+      "style": "Absolute positioned div over the map. bg-white/80 backdrop-blur-md border border-white/20 shadow-xl rounded-xl.",
+      "usage": "Used for Filters (Top Left) and Legend (Bottom Right)."
+    },
+    "DetailDrawer": {
+      "style": "Slide-over from right side. bg-white shadow-2xl. p-6.",
+      "content": "Farmer Photo, Project Stats, Land Area, Timeline."
+    }
+  },
+  "visual_assets": {
+    "icons": "Lucide React (Trees, Sprout, Tractor, Droplets, Activity, Map, Layers)",
+    "images": {
+      "project_biochar": "https://images.unsplash.com/photo-1666987570506-f8c3e05b6c58?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxiaW9jaGFyJTIwcHJvZHVjdGlvbiUyMGFncmljdWx0dXJlfGVufDB8fHx8MTc3NDAyNDgyM3ww&ixlib=rb-4.1.0&q=85",
+      "project_agroforestry": "https://images.unsplash.com/photo-1698150098242-cc61d0df20eb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwyfHxhZ3JvZm9yZXN0cnklMjBmYXJtJTIwaW5kaWF8ZW58MHx8fHwxNzc0MDI0ODI2fDA&ixlib=rb-4.1.0&q=85",
+      "project_biodigester": "https://images.pexels.com/photos/2371970/pexels-photo-2371970.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "project_rice": "https://images.unsplash.com/photo-1763397929062-eb0582008877?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODl8MHwxfHNlYXJjaHwyfHxncmVlbiUyMHBhZGR5JTIwcmljZSUyMGZpZWxkJTIwYWVyaWFsJTIwZHJvbmUlMjB2aWV3fGVufDB8fHx8MTc3NDAyNDgzMXww&ixlib=rb-4.1.0&q=85",
+      "farmer_portrait_1": "https://images.unsplash.com/photo-1608876537010-ac56d8731614?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHw0fHxpbmRpYW4lMjBmYXJtZXIlMjBwb3J0cmFpdHxlbnwwfHx8fDE3NzQwMjQ4MjN8MA&ixlib=rb-4.1.0&q=85",
+      "farmer_portrait_2": "https://images.unsplash.com/photo-1606203452426-f5af98e6f96e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHwxfHxpbmRpYW4lMjBmYXJtZXIlMjBwb3J0cmFpdHxlbnwwfHx8fDE3NzQwMjQ4MjN8MA&ixlib=rb-4.1.0&q=85",
+      "hero_background": "https://images.unsplash.com/photo-1695129761854-989e227b0684?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODl8MHwxfHNlYXJjaHwzfHxncmVlbiUyMHBhZGR5JTIwcmljZSUyMGZpZWxkJTIwYWVyaWFsJTIwZHJvbmUlMjB2aWV3fGVufDB8fHx8MTc3NDAyNDgzMXww&ixlib=rb-4.1.0&q=85"
+    }
+  },
+  "interactive_behavior": {
+    "hover_states": "Cards should lift (-translate-y-1) and cast a green-tinted shadow (shadow-green-900/10).",
+    "map_interactions": "Smooth flyTo animations when drilling down. Use 'react-leaflet' MapContainer methods.",
+    "loading_states": "Skeleton loaders MUST be organic (rounded-lg), not sharp blocks."
+  },
+  "mock_data_structure": {
+    "note": "Since backend might not be ready, structure GeoJSON data carefully.",
+    "hierarchy": "Country -> State -> District -> Village -> Project.",
+    "project_fields": ["id", "type", "farmer_name", "land_area", "status", "lat", "lng", "polygon_coords", "season"]
+  },
+  "instructions_to_main_agent": [
+    "1. Setup 'react-leaflet' and 'leaflet' immediately. Don't forget the leaflet CSS import in index.js.",
+    "2. Create a 'Layout.js' that handles the sidebar/header navigation.",
+    "3. Build the 'MapDrilldown' component as an isolated complex component. It needs internal state for 'zoomLevel' and 'currentView'.",
+    "4. Use the provided colors in tailwind.config.js immediately.",
+    "5. For the 'Village Level', if actual GeoJSON polygons aren't available, mock them with simple rectangles around a center point.",
+    "6. Ensure the 'Filters' sidebar on the Map View is collapsible to avoid blocking the map on mobile."
+  ],
+  "UNIVERSAL_GUIDELINES": {
+    "do_not": [
+      "DO NOT use default shadcn card styles without adding the 'organic' border radius.",
+      "DO NOT make the map small. It should be the hero.",
+      "DO NOT use generic blue for primary actions. Use the Forest Green (#1A4D2E)."
+    ],
+    "must_do": [
+      "MUST use 'Manrope' for all headings.",
+      "MUST implement a 'Reset View' button on the map to go back to India level.",
+      "MUST use tooltips on map markers."
+    ]
+  }
+}
