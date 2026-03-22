@@ -6,19 +6,17 @@ import { MapPin, Sprout, Trees, Droplets, Flame, ArrowRight } from "lucide-react
 
 const LandingPage = () => {
   const navigate = useNavigate();
-  const { user, loading } = React.useContext(AuthContext);
+  const { isLoggedIn, login } = React.useContext(AuthContext);
 
-  // Redirect to dashboard if already logged in
   React.useEffect(() => {
-    if (!loading && user) {
+    if (isLoggedIn) {
       navigate("/dashboard", { replace: true });
     }
-  }, [user, loading, navigate]);
+  }, [isLoggedIn, navigate]);
 
-  const handleGoogleLogin = () => {
-    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
-    const redirectUrl = window.location.origin + '/dashboard';
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  const handleLogin = () => {
+    login();
+    navigate("/dashboard");
   };
 
   const features = [
@@ -44,14 +42,6 @@ const LandingPage = () => {
     }
   ];
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F5F7F2] flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-[#1A4D2E] border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#F5F7F2] relative overflow-hidden" data-testid="landing-page">
       {/* Background Pattern */}
@@ -73,7 +63,7 @@ const LandingPage = () => {
               </span>
             </div>
             <Button
-              onClick={handleGoogleLogin}
+              onClick={handleLogin}
               data-testid="login-btn-nav"
               className="bg-[#1A4D2E] hover:bg-[#163D26] text-white rounded-xl px-6"
             >
@@ -102,7 +92,7 @@ const LandingPage = () => {
 
               <div className="flex flex-wrap gap-4">
                 <Button
-                  onClick={handleGoogleLogin}
+                  onClick={handleLogin}
                   data-testid="get-started-btn"
                   className="bg-[#1A4D2E] hover:bg-[#163D26] text-white rounded-xl px-8 py-6 text-lg flex items-center gap-2"
                 >
@@ -121,15 +111,15 @@ const LandingPage = () => {
               {/* Stats */}
               <div className="flex gap-8 pt-4">
                 <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>24+</div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>6</div>
                   <div className="text-sm text-slate-500">Active States</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>500+</div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>24</div>
                   <div className="text-sm text-slate-500">Villages Covered</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>10K+</div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>24</div>
                   <div className="text-sm text-slate-500">Farmers Onboarded</div>
                 </div>
               </div>
@@ -154,12 +144,12 @@ const LandingPage = () => {
                       </div>
                       <div>
                         <div className="text-sm font-medium text-[#123220]">Active Projects</div>
-                        <div className="text-2xl font-bold text-[#1A4D2E]">1,234</div>
+                        <div className="text-2xl font-bold text-[#1A4D2E]">12</div>
                       </div>
                     </div>
                     <div className="text-right">
                       <div className="text-sm text-slate-500">Land Coverage</div>
-                      <div className="text-lg font-semibold text-[#3F8F5E]">45,000 acres</div>
+                      <div className="text-lg font-semibold text-[#3F8F5E]">139.7 acres</div>
                     </div>
                   </div>
                 </div>
@@ -216,11 +206,11 @@ const LandingPage = () => {
               Sign in to access the interactive map dashboard and drill down from India to village level
             </p>
             <Button
-              onClick={handleGoogleLogin}
+              onClick={handleLogin}
               data-testid="cta-signin-btn"
               className="bg-white text-[#1A4D2E] hover:bg-[#E1F2E6] rounded-xl px-8 py-6 text-lg font-semibold"
             >
-              Sign in with Google
+              Enter Dashboard
             </Button>
           </div>
         </div>

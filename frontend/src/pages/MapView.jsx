@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AuthContext } from "@/App";
-import axios from "axios";
-import { MapContainer, TileLayer, Marker, Popup, useMap, Polygon, CircleMarker } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, useMap, Polygon } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -36,19 +35,21 @@ import {
   Home,
   Search,
   Filter,
-  X,
   ChevronRight,
   Layers,
-  Users,
   Phone,
   Calendar,
-  RefreshCw,
-  ZoomIn,
-  ZoomOut
+  RefreshCw
 } from "lucide-react";
-import { toast } from "sonner";
-
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+import {
+  STATIC_PROJECTS,
+  getStatsByState,
+  getStatsByDistrict,
+  getStatsBySubDistrict,
+  getStatsByVillage,
+  getProjectsByVillage,
+  searchLocations
+} from "@/data/staticData";
 
 // Fix Leaflet default marker icon
 delete L.Icon.Default.prototype._getIconUrl;
@@ -100,14 +101,14 @@ const MapController = ({ center, zoom }) => {
 const MapView = () => {
   const navigate = useNavigate();
   const { projectType: initialProjectType } = useParams();
-  const { user, logout } = React.useContext(AuthContext);
+  const { user, isLoggedIn, logout } = React.useContext(AuthContext);
   
   // Map state
-  const [mapCenter, setMapCenter] = useState([20.5937, 78.9629]); // India center
+  const [mapCenter, setMapCenter] = useState([20.5937, 78.9629]);
   const [mapZoom, setMapZoom] = useState(5);
   
   // Drilldown state
-  const [drillLevel, setDrillLevel] = useState(0); // 0: India, 1: State, 2: District, 3: Sub-District, 4: Village
+  const [drillLevel, setDrillLevel] = useState(0);
   const [selectedState, setSelectedState] = useState(null);
   const [selectedDistrict, setSelectedDistrict] = useState(null);
   const [selectedSubDistrict, setSelectedSubDistrict] = useState(null);
@@ -121,9 +122,7 @@ const MapView = () => {
   const [villageProjects, setVillageProjects] = useState([]);
   
   // UI state
-  const [loading, setLoading] = useState(true);
   const [selectedProject, setSelectedProject] = useState(null);
-  const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   
@@ -131,133 +130,26 @@ const MapView = () => {
   const [seasonFilter, setSeasonFilter] = useState("all");
   const [projectTypeFilter, setProjectTypeFilter] = useState(initialProjectType || "all");
 
-  // Fetch state-level stats
-  const fetchStateStats = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (projectTypeFilter !== "all") params.append("project_type", projectTypeFilter);
-      if (seasonFilter !== "all") params.append("season", seasonFilter);
-      
-      const response = await axios.get(`${API}/stats/by-state?${params}`, {
-        withCredentials: true
-      });
-      setStateStats(response.data);
-    } catch (error) {
-      console.error("Error fetching state stats:", error);
-      if (error.response?.status === 401) navigate("/login");
-    } finally {
-      setLoading(false);
-    }
-  }, [projectTypeFilter, seasonFilter, navigate]);
+  const filters = { project_type: projectTypeFilter, season: seasonFilter };
 
-  // Fetch district-level stats
-  const fetchDistrictStats = useCallback(async (state) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (projectTypeFilter !== "all") params.append("project_type", projectTypeFilter);
-      if (seasonFilter !== "all") params.append("season", seasonFilter);
-      
-      const response = await axios.get(`${API}/stats/by-district/${encodeURIComponent(state)}?${params}`, {
-        withCredentials: true
-      });
-      setDistrictStats(response.data);
-    } catch (error) {
-      console.error("Error fetching district stats:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [projectTypeFilter, seasonFilter]);
-
-  // Fetch sub-district-level stats
-  const fetchSubDistrictStats = useCallback(async (state, district) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (projectTypeFilter !== "all") params.append("project_type", projectTypeFilter);
-      if (seasonFilter !== "all") params.append("season", seasonFilter);
-      
-      const response = await axios.get(
-        `${API}/stats/by-subdistrict/${encodeURIComponent(state)}/${encodeURIComponent(district)}?${params}`,
-        { withCredentials: true }
-      );
-      setSubDistrictStats(response.data);
-    } catch (error) {
-      console.error("Error fetching sub-district stats:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [projectTypeFilter, seasonFilter]);
-
-  // Fetch village-level stats
-  const fetchVillageStats = useCallback(async (state, district, subDistrict) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (projectTypeFilter !== "all") params.append("project_type", projectTypeFilter);
-      if (seasonFilter !== "all") params.append("season", seasonFilter);
-      
-      const response = await axios.get(
-        `${API}/stats/by-village/${encodeURIComponent(state)}/${encodeURIComponent(district)}/${encodeURIComponent(subDistrict)}?${params}`,
-        { withCredentials: true }
-      );
-      setVillageStats(response.data);
-    } catch (error) {
-      console.error("Error fetching village stats:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [projectTypeFilter, seasonFilter]);
-
-  // Fetch projects for a village
-  const fetchVillageProjects = useCallback(async (state, district, subDistrict, village) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (projectTypeFilter !== "all") params.append("project_type", projectTypeFilter);
-      if (seasonFilter !== "all") params.append("season", seasonFilter);
-      
-      const response = await axios.get(
-        `${API}/projects/by-village/${encodeURIComponent(state)}/${encodeURIComponent(district)}/${encodeURIComponent(subDistrict)}/${encodeURIComponent(village)}?${params}`,
-        { withCredentials: true }
-      );
-      setVillageProjects(response.data);
-    } catch (error) {
-      console.error("Error fetching village projects:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [projectTypeFilter, seasonFilter]);
-
-  // Search locations
-  const searchLocations = useCallback(async (query) => {
-    if (query.length < 2) {
-      setSearchResults([]);
-      return;
-    }
-    try {
-      const response = await axios.get(`${API}/search?q=${encodeURIComponent(query)}`, {
-        withCredentials: true
-      });
-      setSearchResults(response.data);
-    } catch (error) {
-      console.error("Error searching:", error);
-    }
-  }, []);
-
-  // Initial data load
+  // Redirect if not logged in
   useEffect(() => {
-    fetchStateStats();
-  }, [fetchStateStats]);
+    if (!isLoggedIn) {
+      navigate("/login");
+    }
+  }, [isLoggedIn, navigate]);
+
+  // Load state stats on mount
+  useEffect(() => {
+    const stats = getStatsByState(STATIC_PROJECTS, filters);
+    setStateStats(stats);
+  }, [projectTypeFilter, seasonFilter]);
 
   // Handle search
   useEffect(() => {
-    const timer = setTimeout(() => {
-      searchLocations(searchQuery);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery, searchLocations]);
+    const results = searchLocations(searchQuery, STATIC_PROJECTS);
+    setSearchResults(results);
+  }, [searchQuery]);
 
   // Handle state click
   const handleStateClick = (state) => {
@@ -265,7 +157,8 @@ const MapView = () => {
     setDrillLevel(1);
     setMapCenter([state.center_lat, state.center_lng]);
     setMapZoom(7);
-    fetchDistrictStats(state.state);
+    const stats = getStatsByDistrict(state.state, STATIC_PROJECTS, filters);
+    setDistrictStats(stats);
   };
 
   // Handle district click
@@ -274,7 +167,8 @@ const MapView = () => {
     setDrillLevel(2);
     setMapCenter([district.center_lat, district.center_lng]);
     setMapZoom(9);
-    fetchSubDistrictStats(selectedState, district.district);
+    const stats = getStatsBySubDistrict(selectedState, district.district, STATIC_PROJECTS, filters);
+    setSubDistrictStats(stats);
   };
 
   // Handle sub-district click
@@ -283,7 +177,8 @@ const MapView = () => {
     setDrillLevel(3);
     setMapCenter([subDistrict.center_lat, subDistrict.center_lng]);
     setMapZoom(11);
-    fetchVillageStats(selectedState, selectedDistrict, subDistrict.sub_district);
+    const stats = getStatsByVillage(selectedState, selectedDistrict, subDistrict.sub_district, STATIC_PROJECTS, filters);
+    setVillageStats(stats);
   };
 
   // Handle village click
@@ -292,7 +187,8 @@ const MapView = () => {
     setDrillLevel(4);
     setMapCenter([village.center_lat, village.center_lng]);
     setMapZoom(14);
-    fetchVillageProjects(selectedState, selectedDistrict, selectedSubDistrict, village.village);
+    const projects = getProjectsByVillage(selectedState, selectedDistrict, selectedSubDistrict, village.village, STATIC_PROJECTS, filters);
+    setVillageProjects(projects);
   };
 
   // Handle search result click
@@ -303,8 +199,8 @@ const MapView = () => {
     if (result.type === "state") {
       setSelectedState(result.state);
       setDrillLevel(1);
-      fetchDistrictStats(result.state);
-      // Find center from stateStats
+      const stats = getStatsByDistrict(result.state, STATIC_PROJECTS, filters);
+      setDistrictStats(stats);
       const stateData = stateStats.find(s => s.state === result.state);
       if (stateData) {
         setMapCenter([stateData.center_lat, stateData.center_lng]);
@@ -314,7 +210,8 @@ const MapView = () => {
       setSelectedState(result.state);
       setSelectedDistrict(result.district);
       setDrillLevel(2);
-      fetchSubDistrictStats(result.state, result.district);
+      const stats = getStatsBySubDistrict(result.state, result.district, STATIC_PROJECTS, filters);
+      setSubDistrictStats(stats);
     } else if (result.type === "village") {
       setSelectedState(result.state);
       setSelectedDistrict(result.district);
@@ -323,7 +220,8 @@ const MapView = () => {
       setDrillLevel(4);
       setMapCenter([result.lat, result.lng]);
       setMapZoom(14);
-      fetchVillageProjects(result.state, result.district, result.sub_district, result.village);
+      const projects = getProjectsByVillage(result.state, result.district, result.sub_district, result.village, STATIC_PROJECTS, filters);
+      setVillageProjects(projects);
     }
   };
 
@@ -349,7 +247,8 @@ const MapView = () => {
       setSelectedSubDistrict(null);
       setSelectedVillage(null);
       setVillageProjects([]);
-      fetchDistrictStats(selectedState);
+      const stats = getStatsByDistrict(selectedState, STATIC_PROJECTS, filters);
+      setDistrictStats(stats);
       const stateData = stateStats.find(s => s.state === selectedState);
       if (stateData) {
         setMapCenter([stateData.center_lat, stateData.center_lng]);
@@ -360,39 +259,37 @@ const MapView = () => {
       setSelectedSubDistrict(null);
       setSelectedVillage(null);
       setVillageProjects([]);
-      fetchSubDistrictStats(selectedState, selectedDistrict);
+      const stats = getStatsBySubDistrict(selectedState, selectedDistrict, STATIC_PROJECTS, filters);
+      setSubDistrictStats(stats);
     } else if (level === 3) {
       setDrillLevel(3);
       setSelectedVillage(null);
       setVillageProjects([]);
-      fetchVillageStats(selectedState, selectedDistrict, selectedSubDistrict);
+      const stats = getStatsByVillage(selectedState, selectedDistrict, selectedSubDistrict, STATIC_PROJECTS, filters);
+      setVillageStats(stats);
     }
   };
 
-  const handleLogout = async () => {
-    await logout();
+  const handleLogout = () => {
+    logout();
     navigate("/login");
   };
 
   // Get current markers based on drill level
   const getCurrentMarkers = () => {
     switch (drillLevel) {
-      case 0:
-        return stateStats;
-      case 1:
-        return districtStats;
-      case 2:
-        return subDistrictStats;
-      case 3:
-        return villageStats;
-      case 4:
-        return villageProjects;
-      default:
-        return [];
+      case 0: return stateStats;
+      case 1: return districtStats;
+      case 2: return subDistrictStats;
+      case 3: return villageStats;
+      case 4: return villageProjects;
+      default: return [];
     }
   };
 
   const markers = getCurrentMarkers();
+
+  if (!isLoggedIn) return null;
 
   return (
     <div className="h-screen flex flex-col bg-[#F5F7F2]" data-testid="map-view">
@@ -464,11 +361,7 @@ const MapView = () => {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="rounded-xl flex items-center gap-2" data-testid="user-menu-map">
-                  {user?.picture ? (
-                    <img src={user.picture} alt={user.name} className="w-6 h-6 rounded-full" />
-                  ) : (
-                    <User className="w-4 h-4" />
-                  )}
+                  <User className="w-4 h-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -497,7 +390,6 @@ const MapView = () => {
           />
           <MapController center={mapCenter} zoom={mapZoom} />
           
-          {/* Render markers based on drill level */}
           {drillLevel < 4 ? (
             <MarkerClusterGroup
               chunkedLoading
@@ -568,11 +460,9 @@ const MapView = () => {
               })}
             </MarkerClusterGroup>
           ) : (
-            // Village level - show project polygons
             <>
               {villageProjects.map((project, index) => (
                 <React.Fragment key={project.project_id || index}>
-                  {/* Polygon for land boundary */}
                   {project.polygon_coords && (
                     <Polygon
                       positions={project.polygon_coords}
@@ -587,7 +477,6 @@ const MapView = () => {
                       }}
                     />
                   )}
-                  {/* Marker for project center */}
                   <Marker
                     position={[project.lat, project.lng]}
                     icon={createCustomIcon(projectColors[project.project_type] || "#1A4D2E")}
@@ -634,11 +523,9 @@ const MapView = () => {
           )}
         </MapContainer>
 
-        {/* Floating Controls */}
         {/* Search & Filters Panel */}
         <div className="absolute top-4 left-4 z-10 w-80">
           <Card className="glass-panel rounded-2xl p-4 shadow-xl">
-            {/* Search */}
             <div className="relative mb-4">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
@@ -670,7 +557,6 @@ const MapView = () => {
               )}
             </div>
 
-            {/* Filters */}
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-slate-500" />
@@ -726,10 +612,7 @@ const MapView = () => {
             <div className="space-y-2">
               {Object.entries(projectColors).map(([type, color]) => (
                 <div key={type} className="flex items-center gap-2">
-                  <div
-                    className="w-4 h-4 rounded-full"
-                    style={{ backgroundColor: color }}
-                  ></div>
+                  <div className="w-4 h-4 rounded-full" style={{ backgroundColor: color }}></div>
                   <span className="text-sm text-slate-600 capitalize">{type}</span>
                 </div>
               ))}
@@ -771,12 +654,6 @@ const MapView = () => {
                 </>
               )}
             </div>
-            {loading && (
-              <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                Loading...
-              </div>
-            )}
           </Card>
         </div>
       </div>

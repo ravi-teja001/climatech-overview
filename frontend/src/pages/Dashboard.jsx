@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "@/App";
-import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,19 +23,14 @@ import {
   TrendingUp,
   Users,
   Layers,
-  ChevronRight,
-  RefreshCw
+  ChevronRight
 } from "lucide-react";
-import { toast } from "sonner";
-
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+import { getOverviewStats, STATIC_PROJECTS } from "@/data/staticData";
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const { user, logout } = React.useContext(AuthContext);
+  const { user, isLoggedIn, logout } = React.useContext(AuthContext);
   const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [seeding, setSeeding] = useState(false);
 
   const projectTypes = [
     {
@@ -75,42 +68,18 @@ const Dashboard = () => {
   ];
 
   useEffect(() => {
-    fetchStats();
-  }, []);
-
-  const fetchStats = async () => {
-    setLoading(true);
-    try {
-      const response = await axios.get(`${API}/stats/overview`, {
-        withCredentials: true
-      });
-      setStats(response.data);
-    } catch (error) {
-      console.error("Error fetching stats:", error);
-      if (error.response?.status === 401) {
-        navigate("/login");
-      }
-    } finally {
-      setLoading(false);
+    // Redirect to login if not logged in
+    if (!isLoggedIn) {
+      navigate("/login");
+      return;
     }
-  };
+    // Load static stats
+    const overviewStats = getOverviewStats(STATIC_PROJECTS);
+    setStats(overviewStats);
+  }, [isLoggedIn, navigate]);
 
-  const handleSeedData = async () => {
-    setSeeding(true);
-    try {
-      await axios.post(`${API}/seed-data`, {}, { withCredentials: true });
-      toast.success("Sample data seeded successfully!");
-      fetchStats();
-    } catch (error) {
-      console.error("Error seeding data:", error);
-      toast.error("Failed to seed data");
-    } finally {
-      setSeeding(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    await logout();
+  const handleLogout = () => {
+    logout();
     navigate("/login");
   };
 
@@ -121,6 +90,8 @@ const Dashboard = () => {
   const handleViewAllMap = () => {
     navigate("/map");
   };
+
+  if (!isLoggedIn) return null;
 
   return (
     <div className="min-h-screen bg-[#F5F7F2]" data-testid="dashboard">
@@ -152,12 +123,8 @@ const Dashboard = () => {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="rounded-xl flex items-center gap-2" data-testid="user-menu-btn">
-                  {user?.picture ? (
-                    <img src={user.picture} alt={user.name} className="w-6 h-6 rounded-full" />
-                  ) : (
-                    <User className="w-4 h-4" />
-                  )}
-                  <span className="hidden sm:inline">{user?.name || "User"}</span>
+                  <User className="w-4 h-4" />
+                  <span className="hidden sm:inline">{user?.name || "Demo User"}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
@@ -185,90 +152,55 @@ const Dashboard = () => {
 
         {/* Stats Overview */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          {loading ? (
-            Array(4).fill(0).map((_, i) => (
-              <Card key={i} className="p-6 rounded-2xl">
-                <Skeleton className="h-4 w-24 mb-2" />
-                <Skeleton className="h-8 w-16" />
-              </Card>
-            ))
-          ) : (
-            <>
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-[#E1F2E6] rounded-xl flex items-center justify-center">
-                    <BarChart3 className="w-5 h-5 text-[#1A4D2E]" />
-                  </div>
-                  <span className="text-sm text-slate-500">Total Projects</span>
-                </div>
-                <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  {stats?.total_projects || 0}
-                </div>
-              </Card>
+          <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 bg-[#E1F2E6] rounded-xl flex items-center justify-center">
+                <BarChart3 className="w-5 h-5 text-[#1A4D2E]" />
+              </div>
+              <span className="text-sm text-slate-500">Total Projects</span>
+            </div>
+            <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              {stats?.total_projects || 0}
+            </div>
+          </Card>
 
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-[#FFFBEB] rounded-xl flex items-center justify-center">
-                    <Layers className="w-5 h-5 text-[#D97706]" />
-                  </div>
-                  <span className="text-sm text-slate-500">Land Area</span>
-                </div>
-                <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  {stats?.total_land_area || 0}
-                  <span className="text-sm font-normal text-slate-500 ml-1">acres</span>
-                </div>
-              </Card>
+          <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 bg-[#FFFBEB] rounded-xl flex items-center justify-center">
+                <Layers className="w-5 h-5 text-[#D97706]" />
+              </div>
+              <span className="text-sm text-slate-500">Land Area</span>
+            </div>
+            <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              {stats?.total_land_area || 0}
+              <span className="text-sm font-normal text-slate-500 ml-1">acres</span>
+            </div>
+          </Card>
 
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-[#E0F2FE] rounded-xl flex items-center justify-center">
-                    <Users className="w-5 h-5 text-[#0284C7]" />
-                  </div>
-                  <span className="text-sm text-slate-500">Farmers</span>
-                </div>
-                <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  {stats?.farmer_count || 0}
-                </div>
-              </Card>
+          <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 bg-[#E0F2FE] rounded-xl flex items-center justify-center">
+                <Users className="w-5 h-5 text-[#0284C7]" />
+              </div>
+              <span className="text-sm text-slate-500">Farmers</span>
+            </div>
+            <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              {stats?.farmer_count || 0}
+            </div>
+          </Card>
 
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-[#ECFDF5] rounded-xl flex items-center justify-center">
-                    <TrendingUp className="w-5 h-5 text-[#10B981]" />
-                  </div>
-                  <span className="text-sm text-slate-500">Active</span>
-                </div>
-                <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  {stats?.by_status?.active || 0}
-                </div>
-              </Card>
-            </>
-          )}
+          <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 bg-[#ECFDF5] rounded-xl flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-[#10B981]" />
+              </div>
+              <span className="text-sm text-slate-500">Active</span>
+            </div>
+            <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              {stats?.by_status?.active || 0}
+            </div>
+          </Card>
         </div>
-
-        {/* Seed Data Button (if no data) */}
-        {!loading && stats?.total_projects === 0 && (
-          <div className="mb-8 p-6 bg-[#FFFBEB] border border-[#F59E0B]/20 rounded-2xl text-center">
-            <p className="text-[#92400E] mb-4">
-              No project data found. Would you like to seed sample data for demonstration?
-            </p>
-            <Button
-              onClick={handleSeedData}
-              disabled={seeding}
-              data-testid="seed-data-btn"
-              className="bg-[#D97706] hover:bg-[#B45309] text-white rounded-xl"
-            >
-              {seeding ? (
-                <>
-                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                  Seeding...
-                </>
-              ) : (
-                "Seed Sample Data"
-              )}
-            </Button>
-          </div>
-        )}
 
         {/* Project Cards */}
         <div className="mb-8">
@@ -314,11 +246,7 @@ const Dashboard = () => {
                   </h4>
                   <div className="flex items-center justify-between">
                     <span className="text-2xl font-bold" style={{ color: project.color }}>
-                      {loading ? (
-                        <Skeleton className="h-8 w-12" />
-                      ) : (
-                        stats?.by_project_type?.[project.key] || 0
-                      )}
+                      {stats?.by_project_type?.[project.key] || 0}
                     </span>
                     <Badge variant="outline" className="text-xs">
                       Projects
@@ -338,7 +266,7 @@ const Dashboard = () => {
               <span className="font-medium text-[#123220]">Active Projects</span>
             </div>
             <div className="text-4xl font-bold text-[#10B981]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              {loading ? <Skeleton className="h-10 w-16" /> : stats?.by_status?.active || 0}
+              {stats?.by_status?.active || 0}
             </div>
             <p className="text-sm text-slate-500 mt-2">Currently in progress</p>
           </Card>
@@ -349,7 +277,7 @@ const Dashboard = () => {
               <span className="font-medium text-[#123220]">Completed</span>
             </div>
             <div className="text-4xl font-bold text-[#3B82F6]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              {loading ? <Skeleton className="h-10 w-16" /> : stats?.by_status?.completed || 0}
+              {stats?.by_status?.completed || 0}
             </div>
             <p className="text-sm text-slate-500 mt-2">Successfully finished</p>
           </Card>
@@ -360,7 +288,7 @@ const Dashboard = () => {
               <span className="font-medium text-[#123220]">Pending</span>
             </div>
             <div className="text-4xl font-bold text-[#F59E0B]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              {loading ? <Skeleton className="h-10 w-16" /> : stats?.by_status?.pending || 0}
+              {stats?.by_status?.pending || 0}
             </div>
             <p className="text-sm text-slate-500 mt-2">Awaiting start</p>
           </Card>
