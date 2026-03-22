@@ -11,31 +11,38 @@ const AGROFORESTRY_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3Mi
 
 // ============ BIOCHAR - Railway API ============
 const BIOCHAR_API_URL = 'https://sowandreap-biochara-production.up.railway.app';
+const BIOCHAR_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ZDVjZTIyYy02NThhLTRjMmUtYjRhYy1lZTUwMTE1N2YxMDgiLCJlbWFpbCI6InJhdml0ZWphdWkwMUBnbWFpbC5jb20iLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3NzQxOTA3MTUsImV4cCI6MTc3NDc5NTUxNX0.8msu205tIgLvUIy4D8-e6KXQwO3NPlpds_I8CPHX6bY';
 
 // District coordinates
 const DISTRICT_COORDS = {
-  // Telangana (Varri)
+  // Telangana (Varri & Biochar)
   'Jagtial': { lat: 18.7947, lng: 78.9120 },
   'Mahabubnagar': { lat: 16.7488, lng: 77.9853 },
   'Nagarkurnool': { lat: 16.4833, lng: 78.3167 },
   'Narayanpet': { lat: 16.7449, lng: 77.4960 },
   'Peddapalli': { lat: 18.6175, lng: 79.3767 },
   'Wanaparthy': { lat: 16.3626, lng: 78.0620 },
+  'Suryapet': { lat: 17.1400, lng: 79.6200 },
+  'Hyderabad': { lat: 17.3850, lng: 78.4867 },
   // Karnataka (Agroforestry)
   'Hassan': { lat: 13.0068, lng: 76.0996 },
   'Mysore': { lat: 12.2958, lng: 76.6394 },
   'Mysuru': { lat: 12.2958, lng: 76.6394 },
   'Mandya': { lat: 12.5218, lng: 76.8951 },
-  'Manday': { lat: 12.5218, lng: 76.8951 },
+  // Andhra Pradesh (Biochar)
+  'Guntur': { lat: 16.3067, lng: 80.4365 },
 };
 
 // Mandal/Block coordinates
 const MANDAL_COORDS = {
-  // Telangana
+  // Telangana Varri
   'Damaragidda': { lat: 16.6833, lng: 77.5500 },
   'Eligaid': { lat: 16.8000, lng: 77.6000 },
   'Revally': { lat: 16.4000, lng: 78.1000 },
   'Narayanpet': { lat: 16.7449, lng: 77.4960 },
+  // Telangana Biochar
+  'Mellacheruvu': { lat: 16.7755, lng: 79.9712 },
+  'Thungathurthi': { lat: 17.0500, lng: 79.5500 },
   // Karnataka
   'Arkalgud': { lat: 12.7637, lng: 76.0615 },
   'Sakleshpur': { lat: 12.9408, lng: 75.7847 },
@@ -43,6 +50,8 @@ const MANDAL_COORDS = {
   'Hassan': { lat: 13.0068, lng: 76.0996 },
   'Hunsur': { lat: 12.3034, lng: 76.2928 },
   'Nanjangud': { lat: 12.1206, lng: 76.6823 },
+  // Andhra Pradesh Biochar
+  'Sattenapalle': { lat: 16.3964, lng: 80.1514 },
 };
 
 // Helper: Fetch from Supabase
@@ -70,6 +79,18 @@ const fetchSupabase = async (baseUrl, apiKey, endpoint, params = {}) => {
   return { data, total };
 };
 
+// Helper: Fetch from Biochar API
+const fetchBiochar = async (endpoint) => {
+  const response = await fetch(`${BIOCHAR_API_URL}${endpoint}`, {
+    headers: {
+      'Authorization': `Bearer ${BIOCHAR_TOKEN}`,
+      'Content-Type': 'application/json'
+    }
+  });
+  const data = await response.json();
+  return data;
+};
+
 // ============ OVERVIEW STATS ============
 export const getOverviewStats = async () => {
   try {
@@ -87,25 +108,34 @@ export const getOverviewStats = async () => {
       { select: 'id', limit: 1 }
     );
     
+    // Biochar count
+    let biocharCount = 0;
+    try {
+      const biocharData = await fetchBiochar('/api/raw-biomass-procurement');
+      biocharCount = Array.isArray(biocharData) ? biocharData.length : 0;
+    } catch (e) {
+      console.error('Biochar API error:', e);
+    }
+    
     return {
-      total_projects: (varriResponse.total || 0) + (agroResponse.total || 0),
+      total_projects: (varriResponse.total || 0) + (agroResponse.total || 0) + biocharCount,
       varri_count: varriResponse.total || 62194,
       agroforestry_count: agroResponse.total || 15378,
-      biochar_count: 0, // API requires auth
+      biochar_count: biocharCount,
       by_project_type: {
         varri: varriResponse.total || 62194,
         agroforestry: agroResponse.total || 15378,
-        biochar: 0
+        biochar: biocharCount
       }
     };
   } catch (error) {
     console.error('Error fetching overview:', error);
     return {
-      total_projects: 77572,
+      total_projects: 79406,
       varri_count: 62194,
       agroforestry_count: 15378,
-      biochar_count: 0,
-      by_project_type: { varri: 62194, agroforestry: 15378, biochar: 0 }
+      biochar_count: 1834,
+      by_project_type: { varri: 62194, agroforestry: 15378, biochar: 1834 }
     };
   }
 };
@@ -229,6 +259,7 @@ export const getVarriFarmersByVillage = async (district, mandal, village) => {
       farmer_id: d.farmer_id,
       land_area: d.total_area_ha,
       season: d.season,
+      season_year: d.season_year,
       state: 'Telangana',
       district: d.district_name,
       mandal: d.mandal_name,
@@ -251,27 +282,6 @@ export const getVarriFarmersByVillage = async (district, mandal, village) => {
 };
 
 // ============ AGROFORESTRY API FUNCTIONS ============
-export const getAgroforestryStatsByState = async () => {
-  try {
-    const { data, total } = await fetchSupabase(
-      AGROFORESTRY_SUPABASE_URL, AGROFORESTRY_SUPABASE_KEY,
-      'coconut_plantations',
-      { select: 'state', limit: 1 }
-    );
-    
-    return [{
-      name: 'Karnataka',
-      state: 'Karnataka',
-      total_projects: total || 15378,
-      center_lat: 12.9716,
-      center_lng: 77.5946
-    }];
-  } catch (error) {
-    console.error('Error:', error);
-    return [];
-  }
-};
-
 export const getAgroforestryStatsByDistrict = async () => {
   try {
     const { data } = await fetchSupabase(
@@ -282,7 +292,6 @@ export const getAgroforestryStatsByDistrict = async () => {
     
     const districtMap = {};
     data.forEach(d => {
-      // Normalize district names
       let district = (d.district || '').trim();
       if (district.toLowerCase().includes('hassan')) district = 'Hassan';
       else if (district.toLowerCase().includes('mysore') || district.toLowerCase().includes('mysur')) district = 'Mysuru';
@@ -293,7 +302,7 @@ export const getAgroforestryStatsByDistrict = async () => {
     });
     
     return Object.entries(districtMap)
-      .filter(([d, c]) => c > 10) // Filter out noise
+      .filter(([d, c]) => c > 10)
       .map(([district, count]) => ({
         name: district,
         district: district,
@@ -394,7 +403,6 @@ export const getAgroforestryFarmersByVillage = async (district, block, village) 
     );
     
     return data.map(d => {
-      // Extract coordinates from geom
       let lat = 12.9, lng = 76.5;
       if (d.geom?.coordinates?.[0]?.[0]) {
         lng = d.geom.coordinates[0][0][0];
@@ -421,8 +429,7 @@ export const getAgroforestryFarmersByVillage = async (district, block, village) 
         seedlings_planted: d.no_of_seedlings_planted,
         seedlings_survived: d.no_of_seedlings_survived,
         agent_name: d.agent_name,
-        total_mapped_area: d.total_mapped_area,
-        plots_data: d.plots_data
+        total_mapped_area: d.total_mapped_area
       };
     });
   } catch (error) {
@@ -431,13 +438,189 @@ export const getAgroforestryFarmersByVillage = async (district, block, village) 
   }
 };
 
+// ============ BIOCHAR API FUNCTIONS ============
+let biocharCache = null;
+
+const getBiocharData = async () => {
+  if (biocharCache) return biocharCache;
+  try {
+    const data = await fetchBiochar('/api/raw-biomass-procurement');
+    biocharCache = Array.isArray(data) ? data : [];
+    return biocharCache;
+  } catch (error) {
+    console.error('Biochar API error:', error);
+    return [];
+  }
+};
+
+export const getBiocharStatsByState = async () => {
+  const data = await getBiocharData();
+  
+  const stateMap = {};
+  data.forEach(d => {
+    const state = d.state;
+    if (state) {
+      if (!stateMap[state]) {
+        stateMap[state] = { count: 0, lats: [], lngs: [] };
+      }
+      stateMap[state].count++;
+      if (d.locationLatitude) stateMap[state].lats.push(parseFloat(d.locationLatitude));
+      if (d.locationLongitude) stateMap[state].lngs.push(parseFloat(d.locationLongitude));
+    }
+  });
+  
+  return Object.entries(stateMap).map(([state, info]) => ({
+    name: state,
+    state: state,
+    total_projects: info.count,
+    center_lat: info.lats.length ? info.lats.reduce((a, b) => a + b) / info.lats.length : 17.0,
+    center_lng: info.lngs.length ? info.lngs.reduce((a, b) => a + b) / info.lngs.length : 79.0
+  }));
+};
+
+export const getBiocharStatsByDistrict = async (state) => {
+  const data = await getBiocharData();
+  const filtered = data.filter(d => d.state === state);
+  
+  const districtMap = {};
+  filtered.forEach(d => {
+    const district = d.district;
+    if (district) {
+      if (!districtMap[district]) {
+        districtMap[district] = { count: 0, lats: [], lngs: [] };
+      }
+      districtMap[district].count++;
+      if (d.locationLatitude) districtMap[district].lats.push(parseFloat(d.locationLatitude));
+      if (d.locationLongitude) districtMap[district].lngs.push(parseFloat(d.locationLongitude));
+    }
+  });
+  
+  return Object.entries(districtMap).map(([district, info]) => ({
+    name: district,
+    district: district,
+    total_projects: info.count,
+    center_lat: info.lats.length ? info.lats.reduce((a, b) => a + b) / info.lats.length : DISTRICT_COORDS[district]?.lat || 17.0,
+    center_lng: info.lngs.length ? info.lngs.reduce((a, b) => a + b) / info.lngs.length : DISTRICT_COORDS[district]?.lng || 79.0
+  }));
+};
+
+export const getBiocharStatsBySubDistrict = async (state, district) => {
+  const data = await getBiocharData();
+  const filtered = data.filter(d => d.state === state && d.district === district);
+  
+  const subDistrictMap = {};
+  filtered.forEach(d => {
+    const subDistrict = d.subDistrict;
+    if (subDistrict) {
+      if (!subDistrictMap[subDistrict]) {
+        subDistrictMap[subDistrict] = { count: 0, lats: [], lngs: [] };
+      }
+      subDistrictMap[subDistrict].count++;
+      if (d.locationLatitude) subDistrictMap[subDistrict].lats.push(parseFloat(d.locationLatitude));
+      if (d.locationLongitude) subDistrictMap[subDistrict].lngs.push(parseFloat(d.locationLongitude));
+    }
+  });
+  
+  return Object.entries(subDistrictMap).map(([subDistrict, info]) => ({
+    name: subDistrict,
+    subDistrict: subDistrict,
+    mandal: subDistrict,
+    total_projects: info.count,
+    center_lat: info.lats.length ? info.lats.reduce((a, b) => a + b) / info.lats.length : 17.0,
+    center_lng: info.lngs.length ? info.lngs.reduce((a, b) => a + b) / info.lngs.length : 79.0
+  }));
+};
+
+export const getBiocharStatsByVillage = async (state, district, subDistrict) => {
+  const data = await getBiocharData();
+  const filtered = data.filter(d => d.state === state && d.district === district && d.subDistrict === subDistrict);
+  
+  const villageMap = {};
+  filtered.forEach(d => {
+    const village = d.village;
+    if (village) {
+      if (!villageMap[village]) {
+        villageMap[village] = { count: 0, lats: [], lngs: [], names: new Set() };
+      }
+      villageMap[village].count++;
+      villageMap[village].names.add(d.name);
+      if (d.locationLatitude) villageMap[village].lats.push(parseFloat(d.locationLatitude));
+      if (d.locationLongitude) villageMap[village].lngs.push(parseFloat(d.locationLongitude));
+    }
+  });
+  
+  return Object.entries(villageMap).map(([village, info]) => ({
+    name: village,
+    village: village,
+    total_projects: info.count,
+    farmer_count: info.names.size,
+    center_lat: info.lats.length ? info.lats.reduce((a, b) => a + b) / info.lats.length : 17.0,
+    center_lng: info.lngs.length ? info.lngs.reduce((a, b) => a + b) / info.lngs.length : 79.0
+  }));
+};
+
+export const getBiocharRecordsByVillage = async (state, district, subDistrict, village) => {
+  const data = await getBiocharData();
+  const filtered = data.filter(d => 
+    d.state === state && 
+    d.district === district && 
+    d.subDistrict === subDistrict && 
+    d.village === village
+  );
+  
+  return filtered.map(d => {
+    // Parse vehicle photos
+    let vehiclePhotos = [];
+    try {
+      vehiclePhotos = JSON.parse(d.vehiclePhoto || '[]');
+    } catch (e) { vehiclePhotos = []; }
+    
+    // Parse unloading photos
+    let unloadingPhotos = [];
+    try {
+      unloadingPhotos = JSON.parse(d.unloadingPhoto || '[]');
+    } catch (e) { unloadingPhotos = []; }
+    
+    return {
+      id: d.id,
+      project_type: 'biochar',
+      farmer_name: d.name,
+      procurement_id: d.procurementId,
+      serial_no: d.serialNo,
+      state: d.state,
+      district: d.district,
+      subDistrict: d.subDistrict,
+      mandal: d.subDistrict,
+      village: d.village,
+      lat: parseFloat(d.locationLatitude) || 17.0,
+      lng: parseFloat(d.locationLongitude) || 79.0,
+      source: d.source,
+      vehicle_number: d.vehicleNumber,
+      vehicle_type: d.vehicleType,
+      vehicle_weight: parseFloat(d.vehicleWeight) || 0,
+      gross_weight: parseFloat(d.grossWeight) || 0,
+      net_weight: parseFloat(d.netWeight) || 0,
+      moisture: d.moisture ? parseFloat(d.moisture) : null,
+      procurement_date: d.procurementDate,
+      created_at: d.createdAt,
+      stock_point: d.stockPointName,
+      plant_name: d.plantName,
+      created_by: d.createdByName,
+      vehicle_photos: vehiclePhotos,
+      unloading_photos: unloadingPhotos,
+      moisture_photo: d.moisturePhoto,
+      weight_photos: JSON.parse(d.weightRecordPhoto || '[]')
+    };
+  });
+};
+
 // ============ SEARCH FUNCTION ============
 export const searchLocations = async (query, projectType = 'all') => {
   if (!query || query.length < 2) return [];
   const results = [];
   const q = query.toLowerCase();
   
-  // Search in district/mandal coords
+  // Search in coordinates
   Object.keys(DISTRICT_COORDS).forEach(name => {
     if (name.toLowerCase().includes(q)) {
       results.push({
@@ -450,19 +633,7 @@ export const searchLocations = async (query, projectType = 'all') => {
     }
   });
   
-  Object.keys(MANDAL_COORDS).forEach(name => {
-    if (name.toLowerCase().includes(q)) {
-      results.push({
-        type: 'mandal',
-        name: name,
-        mandal: name,
-        lat: MANDAL_COORDS[name].lat,
-        lng: MANDAL_COORDS[name].lng
-      });
-    }
-  });
-  
-  // Search villages from Varri API
+  // Search Varri villages
   if (projectType === 'all' || projectType === 'varri') {
     try {
       const { data } = await fetchSupabase(
@@ -484,7 +655,7 @@ export const searchLocations = async (query, projectType = 'all') => {
     } catch (e) { console.error(e); }
   }
   
-  // Search villages from Agroforestry API
+  // Search Agroforestry villages
   if (projectType === 'all' || projectType === 'agroforestry') {
     try {
       const { data } = await fetchSupabase(
@@ -504,6 +675,32 @@ export const searchLocations = async (query, projectType = 'all') => {
         });
       });
     } catch (e) { console.error(e); }
+  }
+  
+  // Search Biochar villages
+  if (projectType === 'all' || projectType === 'biochar') {
+    const biocharData = await getBiocharData();
+    const matchingVillages = biocharData
+      .filter(d => d.village?.toLowerCase().includes(q))
+      .slice(0, 5);
+    
+    const uniqueVillages = new Map();
+    matchingVillages.forEach(d => {
+      if (!uniqueVillages.has(d.village)) {
+        uniqueVillages.set(d.village, {
+          type: 'village',
+          name: d.village,
+          village: d.village,
+          subDistrict: d.subDistrict,
+          district: d.district,
+          state: d.state,
+          lat: parseFloat(d.locationLatitude),
+          lng: parseFloat(d.locationLongitude),
+          project_type: 'biochar'
+        });
+      }
+    });
+    results.push(...uniqueVillages.values());
   }
   
   return results.slice(0, 15);
@@ -529,11 +726,10 @@ export const PROJECT_TYPES = {
   },
   biochar: {
     name: 'Biochar',
-    fullName: 'Biochar Project',
+    fullName: 'Biochar (Biomass Procurement)',
     color: '#8B4513',
     bgColor: 'rgba(139, 69, 19, 0.1)',
-    state: 'Various',
-    icon: 'Flame',
-    requiresAuth: true
+    state: 'Telangana & AP',
+    icon: 'Flame'
   }
 };
