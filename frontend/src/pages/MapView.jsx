@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { AuthContext } from "@/App";
-import { MapContainer, TileLayer, Marker, Popup, useMap, Polygon } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, useMap, CircleMarker } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -26,10 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   MapPin,
-  Sprout,
-  Trees,
-  Droplets,
-  Flame,
+  Wheat,
   User,
   LogOut,
   Home,
@@ -39,17 +36,16 @@ import {
   Layers,
   Phone,
   Calendar,
-  RefreshCw
+  RefreshCw,
+  Loader2
 } from "lucide-react";
 import {
-  STATIC_PROJECTS,
-  getStatsByState,
   getStatsByDistrict,
-  getStatsBySubDistrict,
+  getStatsByMandal,
   getStatsByVillage,
-  getProjectsByVillage,
+  getFarmersByVillage,
   searchLocations
-} from "@/data/staticData";
+} from "@/data/supabaseApi";
 
 // Fix Leaflet default marker icon
 delete L.Icon.Default.prototype._getIconUrl;
@@ -69,22 +65,6 @@ const createCustomIcon = (color) => {
   });
 };
 
-// Project type colors
-const projectColors = {
-  biochar: "#8B4513",
-  varri: "#059669",
-  agroforestry: "#1A4D2E",
-  biodigester: "#7C3AED"
-};
-
-// Project type icons
-const projectIcons = {
-  biochar: <Flame className="w-4 h-4" />,
-  varri: <Sprout className="w-4 h-4" />,
-  agroforestry: <Trees className="w-4 h-4" />,
-  biodigester: <Droplets className="w-4 h-4" />
-};
-
 // Map controller component
 const MapController = ({ center, zoom }) => {
   const map = useMap();
@@ -100,37 +80,33 @@ const MapController = ({ center, zoom }) => {
 
 const MapView = () => {
   const navigate = useNavigate();
-  const { projectType: initialProjectType } = useParams();
   const { user, isLoggedIn, logout } = React.useContext(AuthContext);
   
-  // Map state
-  const [mapCenter, setMapCenter] = useState([20.5937, 78.9629]);
-  const [mapZoom, setMapZoom] = useState(5);
+  // Map state - centered on Telangana
+  const [mapCenter, setMapCenter] = useState([17.1232, 78.0500]);
+  const [mapZoom, setMapZoom] = useState(7);
   
-  // Drilldown state
+  // Drilldown state: 0=Districts, 1=Mandals, 2=Villages, 3=Farmers
   const [drillLevel, setDrillLevel] = useState(0);
-  const [selectedState, setSelectedState] = useState(null);
   const [selectedDistrict, setSelectedDistrict] = useState(null);
-  const [selectedSubDistrict, setSelectedSubDistrict] = useState(null);
+  const [selectedMandal, setSelectedMandal] = useState(null);
   const [selectedVillage, setSelectedVillage] = useState(null);
   
   // Data state
-  const [stateStats, setStateStats] = useState([]);
   const [districtStats, setDistrictStats] = useState([]);
-  const [subDistrictStats, setSubDistrictStats] = useState([]);
+  const [mandalStats, setMandalStats] = useState([]);
   const [villageStats, setVillageStats] = useState([]);
-  const [villageProjects, setVillageProjects] = useState([]);
+  const [farmers, setFarmers] = useState([]);
   
   // UI state
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedFarmer, setSelectedFarmer] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
   
   // Filters
   const [seasonFilter, setSeasonFilter] = useState("all");
-  const [projectTypeFilter, setProjectTypeFilter] = useState(initialProjectType || "all");
-
-  const filters = { project_type: projectTypeFilter, season: seasonFilter };
 
   // Redirect if not logged in
   useEffect(() => {
@@ -139,133 +115,161 @@ const MapView = () => {
     }
   }, [isLoggedIn, navigate]);
 
-  // Load state stats on mount
+  // Load district stats on mount
   useEffect(() => {
-    const stats = getStatsByState(STATIC_PROJECTS, filters);
-    setStateStats(stats);
-  }, [projectTypeFilter, seasonFilter]);
+    const loadDistricts = async () => {
+      setLoading(true);
+      try {
+        const stats = await getStatsByDistrict({ season: seasonFilter });
+        setDistrictStats(stats);
+      } catch (error) {
+        console.error('Error loading districts:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadDistricts();
+  }, [seasonFilter]);
 
   // Handle search
   useEffect(() => {
-    const results = searchLocations(searchQuery, STATIC_PROJECTS);
-    setSearchResults(results);
+    const doSearch = async () => {
+      if (searchQuery.length < 2) {
+        setSearchResults([]);
+        return;
+      }
+      setSearching(true);
+      try {
+        const results = await searchLocations(searchQuery);
+        setSearchResults(results);
+      } catch (error) {
+        console.error('Search error:', error);
+      } finally {
+        setSearching(false);
+      }
+    };
+    
+    const timer = setTimeout(doSearch, 300);
+    return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Handle state click
-  const handleStateClick = (state) => {
-    setSelectedState(state.state);
-    setDrillLevel(1);
-    setMapCenter([state.center_lat, state.center_lng]);
-    setMapZoom(7);
-    const stats = getStatsByDistrict(state.state, STATIC_PROJECTS, filters);
-    setDistrictStats(stats);
-  };
-
   // Handle district click
-  const handleDistrictClick = (district) => {
+  const handleDistrictClick = async (district) => {
+    setLoading(true);
     setSelectedDistrict(district.district);
-    setDrillLevel(2);
+    setDrillLevel(1);
     setMapCenter([district.center_lat, district.center_lng]);
     setMapZoom(9);
-    const stats = getStatsBySubDistrict(selectedState, district.district, STATIC_PROJECTS, filters);
-    setSubDistrictStats(stats);
-  };
-
-  // Handle sub-district click
-  const handleSubDistrictClick = (subDistrict) => {
-    setSelectedSubDistrict(subDistrict.sub_district);
-    setDrillLevel(3);
-    setMapCenter([subDistrict.center_lat, subDistrict.center_lng]);
-    setMapZoom(11);
-    const stats = getStatsByVillage(selectedState, selectedDistrict, subDistrict.sub_district, STATIC_PROJECTS, filters);
-    setVillageStats(stats);
-  };
-
-  // Handle village click
-  const handleVillageClick = (village) => {
-    setSelectedVillage(village.village);
-    setDrillLevel(4);
-    setMapCenter([village.center_lat, village.center_lng]);
-    setMapZoom(14);
-    const projects = getProjectsByVillage(selectedState, selectedDistrict, selectedSubDistrict, village.village, STATIC_PROJECTS, filters);
-    setVillageProjects(projects);
-  };
-
-  // Handle search result click
-  const handleSearchResultClick = (result) => {
-    setSearchQuery("");
-    setSearchResults([]);
     
-    if (result.type === "state") {
-      setSelectedState(result.state);
-      setDrillLevel(1);
-      const stats = getStatsByDistrict(result.state, STATIC_PROJECTS, filters);
-      setDistrictStats(stats);
-      const stateData = stateStats.find(s => s.state === result.state);
-      if (stateData) {
-        setMapCenter([stateData.center_lat, stateData.center_lng]);
-        setMapZoom(7);
-      }
-    } else if (result.type === "district") {
-      setSelectedState(result.state);
-      setSelectedDistrict(result.district);
-      setDrillLevel(2);
-      const stats = getStatsBySubDistrict(result.state, result.district, STATIC_PROJECTS, filters);
-      setSubDistrictStats(stats);
-    } else if (result.type === "village") {
-      setSelectedState(result.state);
-      setSelectedDistrict(result.district);
-      setSelectedSubDistrict(result.sub_district);
-      setSelectedVillage(result.village);
-      setDrillLevel(4);
-      setMapCenter([result.lat, result.lng]);
-      setMapZoom(14);
-      const projects = getProjectsByVillage(result.state, result.district, result.sub_district, result.village, STATIC_PROJECTS, filters);
-      setVillageProjects(projects);
+    try {
+      const stats = await getStatsByMandal(district.district, { season: seasonFilter });
+      setMandalStats(stats);
+    } catch (error) {
+      console.error('Error loading mandals:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  // Reset to India level
+  // Handle mandal click
+  const handleMandalClick = async (mandal) => {
+    setLoading(true);
+    setSelectedMandal(mandal.mandal || mandal.sub_district);
+    setDrillLevel(2);
+    setMapCenter([mandal.center_lat, mandal.center_lng]);
+    setMapZoom(11);
+    
+    try {
+      const stats = await getStatsByVillage(selectedDistrict, mandal.mandal || mandal.sub_district, { season: seasonFilter });
+      setVillageStats(stats);
+    } catch (error) {
+      console.error('Error loading villages:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle village click
+  const handleVillageClick = async (village) => {
+    setLoading(true);
+    setSelectedVillage(village.village);
+    setDrillLevel(3);
+    setMapCenter([village.center_lat, village.center_lng]);
+    setMapZoom(13);
+    
+    try {
+      const data = await getFarmersByVillage(selectedDistrict, selectedMandal, village.village, { season: seasonFilter });
+      setFarmers(data);
+    } catch (error) {
+      console.error('Error loading farmers:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle search result click
+  const handleSearchResultClick = async (result) => {
+    setSearchQuery("");
+    setSearchResults([]);
+    
+    if (result.type === 'district') {
+      const district = districtStats.find(d => d.district === result.district);
+      if (district) {
+        handleDistrictClick(district);
+      }
+    } else if (result.type === 'mandal') {
+      // Need to find the district first
+      setMapCenter([result.lat, result.lng]);
+      setMapZoom(11);
+    } else if (result.type === 'village') {
+      setSelectedDistrict(result.district);
+      setSelectedMandal(result.sub_district);
+      setSelectedVillage(result.village);
+      setDrillLevel(3);
+      setMapCenter([result.lat, result.lng]);
+      setMapZoom(13);
+      
+      try {
+        const data = await getFarmersByVillage(result.district, result.sub_district, result.village, { season: seasonFilter });
+        setFarmers(data);
+      } catch (error) {
+        console.error('Error:', error);
+      }
+    }
+  };
+
+  // Reset to Telangana level
   const handleResetView = () => {
     setDrillLevel(0);
-    setSelectedState(null);
     setSelectedDistrict(null);
-    setSelectedSubDistrict(null);
+    setSelectedMandal(null);
     setSelectedVillage(null);
-    setMapCenter([20.5937, 78.9629]);
-    setMapZoom(5);
-    setVillageProjects([]);
+    setMapCenter([17.1232, 78.0500]);
+    setMapZoom(7);
+    setFarmers([]);
   };
 
   // Navigate breadcrumb
-  const handleBreadcrumbClick = (level) => {
+  const handleBreadcrumbClick = async (level) => {
     if (level === 0) {
       handleResetView();
     } else if (level === 1) {
       setDrillLevel(1);
-      setSelectedDistrict(null);
-      setSelectedSubDistrict(null);
+      setSelectedMandal(null);
       setSelectedVillage(null);
-      setVillageProjects([]);
-      const stats = getStatsByDistrict(selectedState, STATIC_PROJECTS, filters);
-      setDistrictStats(stats);
-      const stateData = stateStats.find(s => s.state === selectedState);
-      if (stateData) {
-        setMapCenter([stateData.center_lat, stateData.center_lng]);
-        setMapZoom(7);
+      setFarmers([]);
+      const district = districtStats.find(d => d.district === selectedDistrict);
+      if (district) {
+        setMapCenter([district.center_lat, district.center_lng]);
+        setMapZoom(9);
+        const stats = await getStatsByMandal(selectedDistrict, { season: seasonFilter });
+        setMandalStats(stats);
       }
     } else if (level === 2) {
       setDrillLevel(2);
-      setSelectedSubDistrict(null);
       setSelectedVillage(null);
-      setVillageProjects([]);
-      const stats = getStatsBySubDistrict(selectedState, selectedDistrict, STATIC_PROJECTS, filters);
-      setSubDistrictStats(stats);
-    } else if (level === 3) {
-      setDrillLevel(3);
-      setSelectedVillage(null);
-      setVillageProjects([]);
-      const stats = getStatsByVillage(selectedState, selectedDistrict, selectedSubDistrict, STATIC_PROJECTS, filters);
+      setFarmers([]);
+      const stats = await getStatsByVillage(selectedDistrict, selectedMandal, { season: seasonFilter });
       setVillageStats(stats);
     }
   };
@@ -278,11 +282,10 @@ const MapView = () => {
   // Get current markers based on drill level
   const getCurrentMarkers = () => {
     switch (drillLevel) {
-      case 0: return stateStats;
-      case 1: return districtStats;
-      case 2: return subDistrictStats;
-      case 3: return villageStats;
-      case 4: return villageProjects;
+      case 0: return districtStats;
+      case 1: return mandalStats;
+      case 2: return villageStats;
+      case 3: return farmers;
       default: return [];
     }
   };
@@ -313,38 +316,27 @@ const MapView = () => {
                 onClick={() => handleBreadcrumbClick(0)}
                 className="text-[#3F8F5E] hover:text-[#1A4D2E] font-medium"
               >
-                India
+                Telangana
               </button>
-              {selectedState && (
+              {selectedDistrict && (
                 <>
                   <ChevronRight className="w-4 h-4 mx-1 text-slate-400" />
                   <button
                     onClick={() => handleBreadcrumbClick(1)}
                     className="text-[#3F8F5E] hover:text-[#1A4D2E] font-medium"
                   >
-                    {selectedState}
+                    {selectedDistrict}
                   </button>
                 </>
               )}
-              {selectedDistrict && (
+              {selectedMandal && (
                 <>
                   <ChevronRight className="w-4 h-4 mx-1 text-slate-400" />
                   <button
                     onClick={() => handleBreadcrumbClick(2)}
                     className="text-[#3F8F5E] hover:text-[#1A4D2E] font-medium"
                   >
-                    {selectedDistrict}
-                  </button>
-                </>
-              )}
-              {selectedSubDistrict && (
-                <>
-                  <ChevronRight className="w-4 h-4 mx-1 text-slate-400" />
-                  <button
-                    onClick={() => handleBreadcrumbClick(3)}
-                    className="text-[#3F8F5E] hover:text-[#1A4D2E] font-medium"
-                  >
-                    {selectedSubDistrict}
+                    {selectedMandal}
                   </button>
                 </>
               )}
@@ -390,7 +382,7 @@ const MapView = () => {
           />
           <MapController center={mapCenter} zoom={mapZoom} />
           
-          {drillLevel < 4 ? (
+          {drillLevel < 3 ? (
             <MarkerClusterGroup
               chunkedLoading
               maxClusterRadius={60}
@@ -408,19 +400,18 @@ const MapView = () => {
                 const lng = item.center_lng || item.lng;
                 if (!lat || !lng) return null;
                 
-                const name = item.state || item.district || item.sub_district || item.village;
+                const name = item.district || item.mandal || item.sub_district || item.village;
                 
                 return (
                   <Marker
                     key={`${name}-${index}`}
                     position={[lat, lng]}
-                    icon={createCustomIcon("#1A4D2E")}
+                    icon={createCustomIcon("#059669")}
                     eventHandlers={{
                       click: () => {
-                        if (drillLevel === 0) handleStateClick(item);
-                        else if (drillLevel === 1) handleDistrictClick(item);
-                        else if (drillLevel === 2) handleSubDistrictClick(item);
-                        else if (drillLevel === 3) handleVillageClick(item);
+                        if (drillLevel === 0) handleDistrictClick(item);
+                        else if (drillLevel === 1) handleMandalClick(item);
+                        else if (drillLevel === 2) handleVillageClick(item);
                       }
                     }}
                   >
@@ -429,26 +420,29 @@ const MapView = () => {
                         <h4 className="font-semibold text-[#123220] mb-2">{name}</h4>
                         <div className="space-y-1 text-sm">
                           <div className="flex justify-between">
-                            <span className="text-slate-500">Projects:</span>
-                            <span className="font-medium">{item.total_projects}</span>
+                            <span className="text-slate-500">Records:</span>
+                            <span className="font-medium">{item.total_projects?.toLocaleString()}</span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Land Area:</span>
-                            <span className="font-medium">{item.total_land_area} acres</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Farmers:</span>
-                            <span className="font-medium">{item.farmer_count}</span>
-                          </div>
+                          {item.total_land_area > 0 && (
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">Land Area:</span>
+                              <span className="font-medium">{item.total_land_area} ha</span>
+                            </div>
+                          )}
+                          {item.farmer_count > 0 && (
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">Farmers:</span>
+                              <span className="font-medium">{item.farmer_count}</span>
+                            </div>
+                          )}
                         </div>
                         <Button
                           size="sm"
-                          className="w-full mt-3 bg-[#1A4D2E] hover:bg-[#163D26] text-xs"
+                          className="w-full mt-3 bg-[#059669] hover:bg-[#047857] text-xs"
                           onClick={() => {
-                            if (drillLevel === 0) handleStateClick(item);
-                            else if (drillLevel === 1) handleDistrictClick(item);
-                            else if (drillLevel === 2) handleSubDistrictClick(item);
-                            else if (drillLevel === 3) handleVillageClick(item);
+                            if (drillLevel === 0) handleDistrictClick(item);
+                            else if (drillLevel === 1) handleMandalClick(item);
+                            else if (drillLevel === 2) handleVillageClick(item);
                           }}
                         >
                           Drill Down
@@ -460,64 +454,56 @@ const MapView = () => {
               })}
             </MarkerClusterGroup>
           ) : (
+            // Village level - show farmer markers
             <>
-              {villageProjects.map((project, index) => (
-                <React.Fragment key={project.project_id || index}>
-                  {project.polygon_coords && (
-                    <Polygon
-                      positions={project.polygon_coords}
-                      pathOptions={{
-                        color: projectColors[project.project_type] || "#1A4D2E",
-                        fillColor: projectColors[project.project_type] || "#1A4D2E",
-                        fillOpacity: 0.3,
-                        weight: 2
-                      }}
-                      eventHandlers={{
-                        click: () => setSelectedProject(project)
-                      }}
-                    />
-                  )}
-                  <Marker
-                    position={[project.lat, project.lng]}
-                    icon={createCustomIcon(projectColors[project.project_type] || "#1A4D2E")}
-                    eventHandlers={{
-                      click: () => setSelectedProject(project)
-                    }}
-                  >
-                    <Popup>
-                      <div className="p-2 min-w-[220px]">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span style={{ color: projectColors[project.project_type] }}>
-                            {projectIcons[project.project_type]}
-                          </span>
-                          <span className="font-semibold text-[#123220] capitalize">
-                            {project.project_type}
-                          </span>
-                        </div>
-                        <p className="text-sm text-slate-600 mb-2">{project.farmer_name}</p>
-                        <div className="space-y-1 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Land Area:</span>
-                            <span className="font-medium">{project.land_area} acres</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Status:</span>
-                            <Badge variant="outline" className={`text-xs status-${project.status}`}>
-                              {project.status}
-                            </Badge>
-                          </div>
-                        </div>
-                        <Button
-                          size="sm"
-                          className="w-full mt-3 bg-[#1A4D2E] hover:bg-[#163D26] text-xs"
-                          onClick={() => setSelectedProject(project)}
-                        >
-                          View Details
-                        </Button>
+              {farmers.map((farmer, index) => (
+                <CircleMarker
+                  key={farmer.project_id || index}
+                  center={[farmer.lat, farmer.lng]}
+                  radius={8}
+                  pathOptions={{
+                    color: "#059669",
+                    fillColor: "#10B981",
+                    fillOpacity: 0.7,
+                    weight: 2
+                  }}
+                  eventHandlers={{
+                    click: () => setSelectedFarmer(farmer)
+                  }}
+                >
+                  <Popup>
+                    <div className="p-2 min-w-[220px]">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Wheat className="w-4 h-4 text-green-600" />
+                        <span className="font-semibold text-[#123220]">
+                          {farmer.farmer_name}
+                        </span>
                       </div>
-                    </Popup>
-                  </Marker>
-                </React.Fragment>
+                      <p className="text-sm text-slate-600 mb-2">{farmer.seed_variety}</p>
+                      <div className="space-y-1 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Area:</span>
+                          <span className="font-medium">{farmer.land_area} ha</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Season:</span>
+                          <span className="font-medium">{farmer.season}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Yield:</span>
+                          <span className="font-medium">{farmer.current_yield} kg</span>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        className="w-full mt-3 bg-[#059669] hover:bg-[#047857] text-xs"
+                        onClick={() => setSelectedFarmer(farmer)}
+                      >
+                        View Details
+                      </Button>
+                    </div>
+                  </Popup>
+                </CircleMarker>
               ))}
             </>
           )}
@@ -529,12 +515,15 @@ const MapView = () => {
             <div className="relative mb-4">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
-                placeholder="Search state, district, village..."
+                placeholder="Search district, mandal, village..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10 rounded-xl bg-white/80"
                 data-testid="map-search-input"
               />
+              {searching && (
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
+              )}
               {searchResults.length > 0 && (
                 <Card className="absolute top-full left-0 right-0 mt-2 rounded-xl overflow-hidden shadow-lg z-[100] bg-white" data-testid="search-results-dropdown">
                   <ScrollArea className="max-h-60">
@@ -545,7 +534,7 @@ const MapView = () => {
                         data-testid={`search-result-${result.type}-${index}`}
                         className="w-full px-4 py-3 text-left hover:bg-[#E1F2E6] flex items-center gap-3 border-b border-[#E1F2E6] last:border-0"
                       >
-                        <MapPin className="w-4 h-4 text-[#3F8F5E]" />
+                        <MapPin className="w-4 h-4 text-[#059669]" />
                         <div>
                           <p className="font-medium text-[#123220]">{result.name}</p>
                           <p className="text-xs text-slate-500 capitalize">{result.type}</p>
@@ -562,19 +551,6 @@ const MapView = () => {
                 <Filter className="w-4 h-4 text-slate-500" />
                 <span className="text-sm font-medium text-[#123220]">Filters</span>
               </div>
-              
-              <Select value={projectTypeFilter} onValueChange={setProjectTypeFilter}>
-                <SelectTrigger className="rounded-xl" data-testid="project-type-filter">
-                  <SelectValue placeholder="Project Type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Projects</SelectItem>
-                  <SelectItem value="biochar">Biochar</SelectItem>
-                  <SelectItem value="varri">Varri</SelectItem>
-                  <SelectItem value="agroforestry">Agroforestry</SelectItem>
-                  <SelectItem value="biodigester">Biodigester</SelectItem>
-                </SelectContent>
-              </Select>
 
               <Select value={seasonFilter} onValueChange={setSeasonFilter}>
                 <SelectTrigger className="rounded-xl" data-testid="season-filter">
@@ -584,7 +560,6 @@ const MapView = () => {
                   <SelectItem value="all">All Seasons</SelectItem>
                   <SelectItem value="kharif">Kharif</SelectItem>
                   <SelectItem value="rabi">Rabi</SelectItem>
-                  <SelectItem value="both">Both</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -596,11 +571,11 @@ const MapView = () => {
           <div className="absolute top-4 right-4 z-10">
             <Button
               onClick={handleResetView}
-              className="bg-white hover:bg-[#E1F2E6] text-[#1A4D2E] rounded-xl shadow-lg"
+              className="bg-white hover:bg-[#E1F2E6] text-[#059669] rounded-xl shadow-lg"
               data-testid="reset-view-btn"
             >
               <RefreshCw className="w-4 h-4 mr-2" />
-              Reset to India
+              Reset to Telangana
             </Button>
           </div>
         )}
@@ -608,14 +583,10 @@ const MapView = () => {
         {/* Legend */}
         <div className="absolute bottom-4 right-4 z-10">
           <Card className="glass-panel rounded-2xl p-4 shadow-xl">
-            <h4 className="text-sm font-semibold text-[#123220] mb-3">Project Types</h4>
-            <div className="space-y-2">
-              {Object.entries(projectColors).map(([type, color]) => (
-                <div key={type} className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded-full" style={{ backgroundColor: color }}></div>
-                  <span className="text-sm text-slate-600 capitalize">{type}</span>
-                </div>
-              ))}
+            <h4 className="text-sm font-semibold text-[#123220] mb-3">Varri Project</h4>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-[#059669]"></div>
+              <span className="text-sm text-slate-600">Rice Cultivation</span>
             </div>
           </Card>
         </div>
@@ -624,109 +595,128 @@ const MapView = () => {
         <div className="absolute bottom-4 left-4 z-10">
           <Card className="glass-panel rounded-2xl p-4 shadow-xl min-w-[200px]">
             <h4 className="text-sm font-semibold text-[#123220] mb-3">
-              {drillLevel === 0 && "India Overview"}
-              {drillLevel === 1 && selectedState}
-              {drillLevel === 2 && selectedDistrict}
-              {drillLevel === 3 && selectedSubDistrict}
-              {drillLevel === 4 && selectedVillage}
+              {drillLevel === 0 && "Telangana Overview"}
+              {drillLevel === 1 && selectedDistrict}
+              {drillLevel === 2 && selectedMandal}
+              {drillLevel === 3 && selectedVillage}
             </h4>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-500">
-                  {drillLevel < 4 ? "Locations:" : "Projects:"}
+                  {drillLevel === 0 ? "Districts:" : drillLevel === 1 ? "Mandals:" : drillLevel === 2 ? "Villages:" : "Farmers:"}
                 </span>
-                <span className="font-semibold text-[#1A4D2E]">{markers.length}</span>
+                <span className="font-semibold text-[#059669]">{markers.length}</span>
               </div>
-              {drillLevel < 4 && (
-                <>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Total Projects:</span>
-                    <span className="font-semibold text-[#1A4D2E]">
-                      {markers.reduce((sum, m) => sum + (m.total_projects || 0), 0)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Land Area:</span>
-                    <span className="font-semibold text-[#1A4D2E]">
-                      {markers.reduce((sum, m) => sum + (m.total_land_area || 0), 0).toFixed(1)} acres
-                    </span>
-                  </div>
-                </>
+              {drillLevel < 3 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Total Records:</span>
+                  <span className="font-semibold text-[#059669]">
+                    {markers.reduce((sum, m) => sum + (m.total_projects || 0), 0).toLocaleString()}
+                  </span>
+                </div>
               )}
             </div>
+            {loading && (
+              <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                Loading...
+              </div>
+            )}
           </Card>
         </div>
       </div>
 
-      {/* Project Detail Sheet */}
-      <Sheet open={!!selectedProject} onOpenChange={() => setSelectedProject(null)}>
+      {/* Farmer Detail Sheet */}
+      <Sheet open={!!selectedFarmer} onOpenChange={() => setSelectedFarmer(null)}>
         <SheetContent className="w-[400px] sm:w-[500px] overflow-y-auto">
-          {selectedProject && (
+          {selectedFarmer && (
             <div className="space-y-6">
               <SheetHeader>
                 <div className="flex items-center gap-3">
-                  <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center"
-                    style={{ backgroundColor: `${projectColors[selectedProject.project_type]}20` }}
-                  >
-                    <span style={{ color: projectColors[selectedProject.project_type] }}>
-                      {projectIcons[selectedProject.project_type]}
-                    </span>
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-green-100">
+                    <Wheat className="w-6 h-6 text-green-700" />
                   </div>
                   <div>
-                    <SheetTitle className="text-[#123220] capitalize">
-                      {selectedProject.project_type} Project
+                    <SheetTitle className="text-[#123220]">
+                      {selectedFarmer.farmer_name}
                     </SheetTitle>
-                    <Badge variant="outline" className={`mt-1 status-${selectedProject.status}`}>
-                      {selectedProject.status}
+                    <Badge variant="outline" className="mt-1 bg-green-50 text-green-700">
+                      {selectedFarmer.season}
                     </Badge>
                   </div>
                 </div>
               </SheetHeader>
 
-              {/* Farmer Info */}
+              {/* Contact Info */}
               <div className="bg-[#F5F7F2] rounded-xl p-4">
                 <div className="flex items-center gap-4">
-                  {selectedProject.farmer_picture ? (
-                    <img
-                      src={selectedProject.farmer_picture}
-                      alt={selectedProject.farmer_name}
-                      className="w-16 h-16 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-full bg-[#E1F2E6] flex items-center justify-center">
-                      <User className="w-8 h-8 text-[#3F8F5E]" />
-                    </div>
-                  )}
+                  <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
+                    <User className="w-6 h-6 text-green-700" />
+                  </div>
                   <div>
-                    <h4 className="font-semibold text-[#123220]">{selectedProject.farmer_name}</h4>
-                    {selectedProject.farmer_phone && (
+                    <h4 className="font-semibold text-[#123220]">{selectedFarmer.farmer_name}</h4>
+                    {selectedFarmer.farmer_phone && (
                       <p className="text-sm text-slate-500 flex items-center gap-1">
                         <Phone className="w-3 h-3" />
-                        {selectedProject.farmer_phone}
+                        {selectedFarmer.farmer_phone}
                       </p>
                     )}
+                    <p className="text-xs text-slate-400">ID: {selectedFarmer.farmer_id}</p>
                   </div>
                 </div>
               </div>
 
-              {/* Project Details */}
+              {/* Crop Details */}
               <div className="space-y-4">
-                <h4 className="font-semibold text-[#123220]">Project Details</h4>
+                <h4 className="font-semibold text-[#123220]">Crop Details</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-white border border-[#E1F2E6] rounded-xl p-3">
                     <div className="flex items-center gap-2 text-slate-500 text-xs mb-1">
                       <Layers className="w-3 h-3" />
                       Land Area
                     </div>
-                    <p className="font-semibold text-[#123220]">{selectedProject.land_area} acres</p>
+                    <p className="font-semibold text-[#123220]">{selectedFarmer.land_area} ha</p>
+                  </div>
+                  <div className="bg-white border border-[#E1F2E6] rounded-xl p-3">
+                    <div className="flex items-center gap-2 text-slate-500 text-xs mb-1">
+                      <Wheat className="w-3 h-3" />
+                      Seed Variety
+                    </div>
+                    <p className="font-semibold text-[#123220]">{selectedFarmer.seed_variety}</p>
                   </div>
                   <div className="bg-white border border-[#E1F2E6] rounded-xl p-3">
                     <div className="flex items-center gap-2 text-slate-500 text-xs mb-1">
                       <Calendar className="w-3 h-3" />
+                      Duration
+                    </div>
+                    <p className="font-semibold text-[#123220]">{selectedFarmer.crop_duration_days} days</p>
+                  </div>
+                  <div className="bg-white border border-[#E1F2E6] rounded-xl p-3">
+                    <div className="flex items-center gap-2 text-slate-500 text-xs mb-1">
                       Season
                     </div>
-                    <p className="font-semibold text-[#123220] capitalize">{selectedProject.season}</p>
+                    <p className="font-semibold text-[#123220]">{selectedFarmer.season}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Yield Info */}
+              <div className="space-y-3">
+                <h4 className="font-semibold text-[#123220]">Yield Information</h4>
+                <div className="bg-green-50 rounded-xl p-4 space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Current Yield:</span>
+                    <span className="font-bold text-green-700">{selectedFarmer.current_yield?.toLocaleString()} kg</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Previous Yield:</span>
+                    <span className="font-medium text-slate-700">{selectedFarmer.previous_yield?.toLocaleString()} kg</span>
+                  </div>
+                  <div className="flex justify-between border-t border-green-200 pt-2">
+                    <span className="text-slate-600">Difference:</span>
+                    <span className={`font-bold ${selectedFarmer.yield_difference >= 0 ? 'text-green-700' : 'text-red-600'}`}>
+                      {selectedFarmer.yield_difference >= 0 ? '+' : ''}{selectedFarmer.yield_difference?.toLocaleString()} kg
+                    </span>
                   </div>
                 </div>
               </div>
@@ -735,40 +725,46 @@ const MapView = () => {
               <div className="space-y-3">
                 <h4 className="font-semibold text-[#123220]">Location</h4>
                 <div className="text-sm space-y-1">
-                  <p><span className="text-slate-500">Village:</span> {selectedProject.village}</p>
-                  <p><span className="text-slate-500">Sub-District:</span> {selectedProject.sub_district}</p>
-                  <p><span className="text-slate-500">District:</span> {selectedProject.district}</p>
-                  <p><span className="text-slate-500">State:</span> {selectedProject.state}</p>
+                  <p><span className="text-slate-500">Village:</span> {selectedFarmer.village}</p>
+                  <p><span className="text-slate-500">Mandal:</span> {selectedFarmer.sub_district}</p>
+                  <p><span className="text-slate-500">District:</span> {selectedFarmer.district}</p>
+                  <p><span className="text-slate-500">State:</span> Telangana</p>
                 </div>
               </div>
 
-              {/* Images */}
-              {selectedProject.images && selectedProject.images.length > 0 && (
+              {/* Dates */}
+              <div className="space-y-3">
+                <h4 className="font-semibold text-[#123220]">Timeline</h4>
+                <div className="text-sm space-y-1">
+                  <p><span className="text-slate-500">Sowing:</span> {selectedFarmer.sowing_date}</p>
+                  <p><span className="text-slate-500">Harvest:</span> {selectedFarmer.harvest_date}</p>
+                </div>
+              </div>
+
+              {/* Agent Info */}
+              {selectedFarmer.agent_name && (
                 <div className="space-y-3">
-                  <h4 className="font-semibold text-[#123220]">Project Images</h4>
-                  <div className="grid grid-cols-2 gap-2">
-                    {selectedProject.images.map((img, index) => (
-                      <img
-                        key={index}
-                        src={img}
-                        alt={`Project ${index + 1}`}
-                        className="rounded-xl object-cover h-32 w-full"
-                      />
-                    ))}
+                  <h4 className="font-semibold text-[#123220]">Agent Information</h4>
+                  <div className="bg-[#F5F7F2] rounded-xl p-4 text-sm space-y-1">
+                    <p><span className="text-slate-500">Agent:</span> {selectedFarmer.agent_name}</p>
+                    <p><span className="text-slate-500">Contact:</span> {selectedFarmer.agent_number}</p>
+                    <p><span className="text-slate-500">VPA:</span> {selectedFarmer.vpa}</p>
                   </div>
                 </div>
               )}
 
               {/* Metadata */}
-              {selectedProject.metadata && Object.keys(selectedProject.metadata).length > 0 && (
+              {selectedFarmer.metadata && Object.keys(selectedFarmer.metadata).length > 0 && (
                 <div className="space-y-3">
-                  <h4 className="font-semibold text-[#123220]">Additional Information</h4>
-                  <div className="bg-[#F5F7F2] rounded-xl p-4 space-y-2">
-                    {Object.entries(selectedProject.metadata).map(([key, value]) => (
-                      <div key={key} className="flex justify-between text-sm">
-                        <span className="text-slate-500 capitalize">{key.replace(/_/g, ' ')}:</span>
-                        <span className="font-medium text-[#123220]">{value}</span>
-                      </div>
+                  <h4 className="font-semibold text-[#123220]">Additional Info</h4>
+                  <div className="bg-[#F5F7F2] rounded-xl p-4 space-y-2 text-sm">
+                    {Object.entries(selectedFarmer.metadata).map(([key, value]) => (
+                      value && (
+                        <div key={key} className="flex justify-between">
+                          <span className="text-slate-500 capitalize">{key.replace(/_/g, ' ')}:</span>
+                          <span className="font-medium text-[#123220]">{value}</span>
+                        </div>
+                      )
                     ))}
                   </div>
                 </div>

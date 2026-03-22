@@ -2,7 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "@/App";
 import { Button } from "@/components/ui/button";
-import { MapPin, Sprout, Trees, Droplets, Flame, ArrowRight } from "lucide-react";
+import { MapPin, Sprout, Trees, Droplets, ArrowRight } from "lucide-react";
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -21,24 +21,24 @@ const LandingPage = () => {
 
   const features = [
     {
-      icon: <Flame className="w-6 h-6" />,
-      title: "Biochar Projects",
-      description: "Track carbon sequestration initiatives across agricultural lands"
-    },
-    {
       icon: <Sprout className="w-6 h-6" />,
       title: "Varri Cultivation",
-      description: "Monitor traditional millet farming programs"
+      description: "Track rice cultivation data across Telangana districts and mandals"
+    },
+    {
+      icon: <MapPin className="w-6 h-6" />,
+      title: "Geo Drilldown",
+      description: "Navigate from district to mandal to village level with ease"
     },
     {
       icon: <Trees className="w-6 h-6" />,
-      title: "Agroforestry",
-      description: "Manage tree-crop integration projects nationwide"
+      title: "Farmer Data",
+      description: "Access detailed farmer information, yields, and crop details"
     },
     {
       icon: <Droplets className="w-6 h-6" />,
-      title: "Biodigester Systems",
-      description: "Oversee waste-to-energy implementations"
+      title: "Season Tracking",
+      description: "Filter by Kharif and Rabi seasons for seasonal analysis"
     }
   ];
 
@@ -112,15 +112,15 @@ const LandingPage = () => {
               <div className="flex gap-8 pt-4">
                 <div>
                   <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>6</div>
-                  <div className="text-sm text-slate-500">Active States</div>
+                  <div className="text-sm text-slate-500">Districts</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>24</div>
-                  <div className="text-sm text-slate-500">Villages Covered</div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>14</div>
+                  <div className="text-sm text-slate-500">Mandals</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>24</div>
-                  <div className="text-sm text-slate-500">Farmers Onboarded</div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>62K+</div>
+                  <div className="text-sm text-slate-500">Records</div>
                 </div>
               </div>
             </div>
@@ -143,13 +143,13 @@ const LandingPage = () => {
                         <Sprout className="w-5 h-5 text-white" />
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-[#123220]">Active Projects</div>
-                        <div className="text-2xl font-bold text-[#1A4D2E]">12</div>
+                        <div className="text-sm font-medium text-[#123220]">Varri Records</div>
+                        <div className="text-2xl font-bold text-[#1A4D2E]">62,194</div>
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-sm text-slate-500">Land Coverage</div>
-                      <div className="text-lg font-semibold text-[#3F8F5E]">139.7 acres</div>
+                      <div className="text-sm text-slate-500">Region</div>
+                      <div className="text-lg font-semibold text-[#3F8F5E]">Telangana</div>
                     </div>
                   </div>
                 </div>
@@ -167,10 +167,10 @@ const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20">
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-[#123220] mb-4" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              Four Pillars of Sustainable Agriculture
+              Varri Dashboard Features
             </h2>
             <p className="text-slate-600 max-w-2xl mx-auto">
-              Comprehensive tracking across multiple project types for holistic environmental impact
+              Comprehensive tracking of rice cultivation across Telangana's districts
             </p>
           </div>
 
