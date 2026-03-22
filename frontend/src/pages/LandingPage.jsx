@@ -22,23 +22,23 @@ const LandingPage = () => {
   const features = [
     {
       icon: <Sprout className="w-6 h-6" />,
-      title: "Varri Cultivation",
-      description: "Track rice cultivation data across Telangana districts and mandals"
+      title: "Varri (Rice)",
+      description: "62K+ records from Telangana - Track rice cultivation across 6 districts"
+    },
+    {
+      icon: <Trees className="w-6 h-6" />,
+      title: "Agroforestry",
+      description: "15K+ records from Karnataka - Coconut plantation with GeoJSON boundaries"
     },
     {
       icon: <MapPin className="w-6 h-6" />,
       title: "Geo Drilldown",
-      description: "Navigate from district to mandal to village level with ease"
-    },
-    {
-      icon: <Trees className="w-6 h-6" />,
-      title: "Farmer Data",
-      description: "Access detailed farmer information, yields, and crop details"
+      description: "Navigate from state to district to block to village level with ease"
     },
     {
       icon: <Droplets className="w-6 h-6" />,
-      title: "Season Tracking",
-      description: "Filter by Kharif and Rabi seasons for seasonal analysis"
+      title: "Farmer Details",
+      description: "Access detailed farmer info, yields, crop details and agent data"
     }
   ];
 
@@ -111,16 +111,16 @@ const LandingPage = () => {
               {/* Stats */}
               <div className="flex gap-8 pt-4">
                 <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>6</div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>77K+</div>
+                  <div className="text-sm text-slate-500">Total Records</div>
+                </div>
+                <div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>2</div>
+                  <div className="text-sm text-slate-500">States</div>
+                </div>
+                <div>
+                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>9+</div>
                   <div className="text-sm text-slate-500">Districts</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>14</div>
-                  <div className="text-sm text-slate-500">Mandals</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold text-[#1A4D2E]" style={{ fontFamily: 'Manrope, sans-serif' }}>62K+</div>
-                  <div className="text-sm text-slate-500">Records</div>
                 </div>
               </div>
             </div>
@@ -143,13 +143,13 @@ const LandingPage = () => {
                         <Sprout className="w-5 h-5 text-white" />
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-[#123220]">Varri Records</div>
-                        <div className="text-2xl font-bold text-[#1A4D2E]">62,194</div>
+                        <div className="text-sm font-medium text-[#123220]">Total Records</div>
+                        <div className="text-2xl font-bold text-[#1A4D2E]">77,572</div>
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-sm text-slate-500">Region</div>
-                      <div className="text-lg font-semibold text-[#3F8F5E]">Telangana</div>
+                      <div className="text-sm text-slate-500">Projects</div>
+                      <div className="text-lg font-semibold text-[#3F8F5E]">Varri + Agroforestry</div>
                     </div>
                   </div>
                 </div>
@@ -167,10 +167,10 @@ const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-20">
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-[#123220] mb-4" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              Varri Dashboard Features
+              Multi-Project Dashboard Features
             </h2>
             <p className="text-slate-600 max-w-2xl mx-auto">
-              Comprehensive tracking of rice cultivation across Telangana's districts
+              Comprehensive tracking of agricultural projects across Telangana and Karnataka
             </p>
           </div>
 
