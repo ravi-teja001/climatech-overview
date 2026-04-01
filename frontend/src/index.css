@@ -4,6 +4,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Emergent “Made with” promo (may be re-injected by cached HTML or external scripts) */
+#emergent-badge,
+a[href*="utm_source=emergent-badge"] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
 /* Custom CSS Variables for AgriGeo Theme */
 :root {
     --primary-50: #F2F9F4;
@@ -95,6 +103,30 @@ code, pre {
     border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
+/** Agroforestry map: forest-tinted glass in light + dark (accent #1A4D2E). */
+.glass-panel-agro {
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(26, 77, 46, 0.2);
+    box-shadow: 0 10px 36px rgba(26, 77, 46, 0.08);
+}
+
+/* Dark: match Agroforestry insights (agroOverviewTheme AGRO_GREEN 900/950 + analytics border). */
+.dark .glass-panel-agro {
+    background: rgba(34, 58, 24, 0.94);
+    border: 1px solid rgba(160, 219, 123, 0.22);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+}
+
+.agro-map-page-shell {
+    background-color: #edf3ef;
+}
+
+.dark .agro-map-page-shell {
+    background-color: #13270c;
+}
+
 .glass-card {
     background: rgba(255, 255, 255, 0.9);
     backdrop-filter: blur(8px);
@@ -110,6 +142,129 @@ code, pre {
 .lift-hover:hover {
     transform: translateY(-4px);
     box-shadow: 0 12px 32px rgba(26, 77, 46, 0.12);
+}
+
+.dark .lift-hover:hover {
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* Dashboard polish */
+.dashboard-shell {
+    background-image:
+        radial-gradient(circle at 0% 0%, rgba(26, 77, 46, 0.06), transparent 40%),
+        radial-gradient(circle at 100% 100%, rgba(13, 148, 136, 0.05), transparent 35%);
+}
+
+.dashboard-hero {
+    background:
+        linear-gradient(120deg, rgba(255, 255, 255, 0.95), rgba(241, 248, 244, 0.92));
+    box-shadow: 0 14px 40px rgba(18, 50, 32, 0.08);
+}
+
+.dark .dashboard-hero {
+    background: linear-gradient(120deg, rgba(18, 37, 29, 0.96), rgba(14, 30, 24, 0.96));
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+
+.stat-tile {
+    box-shadow: 0 6px 22px rgba(18, 50, 32, 0.05);
+}
+
+.dark .stat-tile {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+
+.project-tile {
+    box-shadow: 0 8px 24px rgba(18, 50, 32, 0.08);
+}
+
+.dark .project-tile {
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Projects by Type — premium card chrome */
+.projects-grid {
+    perspective: 1200px;
+}
+
+.project-card-premium {
+    position: relative;
+    isolation: isolate;
+    transition:
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.25s ease;
+}
+
+.project-card-premium::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.45),
+        transparent 40%,
+        transparent 60%,
+        rgba(255, 255, 255, 0.08)
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.65;
+    z-index: 0;
+}
+
+/* Keep body above the decorative border (z-stacking was obscuring text on some cards) */
+.project-card-premium > * {
+    position: relative;
+    z-index: 1;
+}
+
+.dark .project-card-premium::before {
+    background: linear-gradient(
+        135deg,
+        rgba(110, 255, 168, 0.12),
+        transparent 45%,
+        transparent 55%,
+        rgba(108, 234, 219, 0.08)
+    );
+    opacity: 0.9;
+}
+
+.project-card-premium:hover::before {
+    opacity: 1;
+}
+
+.project-card-premium:focus-visible {
+    outline: 2px solid #3f8f5e;
+    outline-offset: 3px;
+}
+
+.dark .project-card-premium:focus-visible {
+    outline-color: #6effa8;
+}
+
+.project-card-premium .project-card-media {
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.project-card-premium:hover .project-card-media,
+.project-card-premium:focus-visible .project-card-media {
+    transform: scale(1.04);
+}
+
+.project-card-premium .project-card-chevron-wrap {
+    transition: transform 0.3s ease, background-color 0.25s ease;
+}
+
+.project-card-premium:hover .project-card-chevron-wrap,
+.project-card-premium:focus-visible .project-card-chevron-wrap {
+    transform: translateX(2px);
+    background-color: rgba(255, 255, 255, 0.22);
 }
 
 /* Custom Scrollbar */
@@ -230,6 +385,32 @@ code, pre {
         --chart-5: 27 87% 67%;
         --radius: 0.75rem;
     }
+    .dark {
+        --background: 147 24% 9%;
+        --foreground: 143 22% 92%;
+        --card: 147 20% 12%;
+        --card-foreground: 143 22% 92%;
+        --popover: 147 20% 12%;
+        --popover-foreground: 143 22% 92%;
+        --primary: 147 62% 46%;
+        --primary-foreground: 147 27% 10%;
+        --secondary: 146 35% 20%;
+        --secondary-foreground: 143 22% 92%;
+        --muted: 147 16% 18%;
+        --muted-foreground: 143 12% 72%;
+        --accent: 147 16% 18%;
+        --accent-foreground: 143 22% 92%;
+        --destructive: 0 72% 44%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 147 16% 24%;
+        --input: 147 16% 24%;
+        --ring: 147 62% 46%;
+        --chart-1: 147 55% 55%;
+        --chart-2: 36 80% 55%;
+        --chart-3: 173 48% 52%;
+        --chart-4: 197 34% 46%;
+        --chart-5: 27 76% 58%;
+    }
 }
 
 @layer base {
@@ -238,6 +419,10 @@ code, pre {
     }
     body {
         @apply bg-background text-foreground;
+    }
+    .dark .glass-panel {
+        background: rgba(18, 30, 24, 0.78);
+        border-color: rgba(73, 112, 93, 0.45);
     }
 }
 

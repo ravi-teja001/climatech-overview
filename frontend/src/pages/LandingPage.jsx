@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { AuthContext } from "@/App";
 import { Button } from "@/components/ui/button";
 import { MapPin, Sprout, Trees, Droplets, ArrowRight } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
+import BrandLogo from "@/components/BrandLogo";
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -55,20 +57,18 @@ const LandingPage = () => {
         <nav className="px-6 py-4 lg:px-12">
           <div className="flex items-center justify-between max-w-7xl mx-auto">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#1A4D2E] rounded-xl flex items-center justify-center">
-                <MapPin className="w-5 h-5 text-white" />
-              </div>
-              <span className="font-bold text-xl text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                AgriGeo
-              </span>
+              <BrandLogo />
             </div>
-            <Button
-              onClick={handleLogin}
-              data-testid="login-btn-nav"
-              className="bg-[#1A4D2E] hover:bg-[#163D26] text-white rounded-xl px-6"
-            >
-              Sign In
-            </Button>
+            <div className="flex items-center gap-3">
+              <ThemeToggle />
+              <Button
+                onClick={handleLogin}
+                data-testid="login-btn-nav"
+                className="bg-[#1A4D2E] hover:bg-[#163D26] text-white rounded-xl px-6"
+              >
+                Sign In
+              </Button>
+            </div>
           </div>
         </nav>
 

@@ -61,7 +61,19 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
-    "test": "craco test"
+    "test": "craco test",
+    "deploy:s3": "bash ./deploy-s3.sh"
+  },
+  "overrides": {
+    "fork-ts-checker-webpack-plugin": {
+      "schema-utils": "^4.2.0"
+    },
+    "terser-webpack-plugin": {
+      "schema-utils": "^4.2.0"
+    },
+    "css-minimizer-webpack-plugin": {
+      "schema-utils": "^4.2.0"
+    }
   },
   "browserslist": {
     "production": [
@@ -78,7 +90,8 @@
   "devDependencies": {
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
     "@craco/craco": "^7.1.0",
-    "@emergentbase/visual-edits": "https://assets.emergent.sh/npm/emergentbase-visual-edits-1.0.8.tgz",
+    "dotenv": "^16.4.7",
+    "http-proxy-middleware": "^2.0.9",
     "@eslint/js": "9.23.0",
     "autoprefixer": "^10.4.20",
     "eslint": "9.23.0",

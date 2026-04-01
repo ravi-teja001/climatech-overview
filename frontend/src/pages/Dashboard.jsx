@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTheme } from "next-themes";
 import { AuthContext } from "@/App";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,76 +13,246 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  MapPin,
-  Sprout,
   Trees,
   Flame,
+  Droplets,
   User,
   LogOut,
-  Map,
-  BarChart3,
-  Users,
-  Layers,
   ChevronRight,
   Wheat,
-  Lock
 } from "lucide-react";
-import { getOverviewStats, PROJECT_TYPES } from "@/data/supabaseApi";
+import { getOverviewStats } from "@/data/supabaseApi";
+import ThemeToggle from "@/components/ThemeToggle";
+import BrandLogo from "@/components/BrandLogo";
 
 const Dashboard = () => {
+  const DASHBOARD_STATS_CACHE_KEY = "agrigeo.dashboard.stats.v1";
   const navigate = useNavigate();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
   const { user, isLoggedIn, logout } = React.useContext(AuthContext);
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(DASHBOARD_STATS_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(() => !Boolean(stats));
+  const hasInitialCachedStats = React.useRef(Boolean(stats));
+
+  const getBiocharDisplayValue = (s) => {
+    const ton = Number(s?.biochar_total_net_weight_ton ?? 0);
+    if (Number.isFinite(ton) && ton > 0) return `${Math.round(ton)}`;
+    return `${Number(s?.biochar_count ?? 0).toLocaleString()}`;
+  };
+
+  const varriPlotLandAcres = (v) => {
+    const n = Number(v ?? 0);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  };
 
   const projectCards = [
     {
       key: "varri",
       name: "Varri",
       subtitle: "Rice Cultivation",
-      icon: <Wheat className="w-6 h-6" />,
-      color: "#059669",
-      bgColor: "rgba(5, 150, 105, 0.1)",
-      image: "https://images.unsplash.com/photo-1536054337653-84a6c770de0f?w=600",
+      icon: <Wheat className="w-6 h-6" strokeWidth={1.75} />,
+      color: "#02A951",
+      valueLight: "#02924a",
+      valueDark: "#6EFFA8",
+      bgColor: "rgba(2, 169, 81, 0.22)",
+      hoverBorder: "hover:border-[#02A951]/40 dark:hover:border-[#6EFFA8]/45",
+      image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/environmental.webp",
       state: "Telangana",
-      districts: "6 Districts"
     },
     {
       key: "agroforestry",
       name: "Agroforestry",
       subtitle: "Coconut Plantation",
-      icon: <Trees className="w-6 h-6" />,
+      icon: <Trees className="w-6 h-6" strokeWidth={1.75} />,
       color: "#1A4D2E",
-      bgColor: "rgba(26, 77, 46, 0.1)",
-      image: "https://images.unsplash.com/photo-1501004318641-b39e6451bec6?w=600",
+      valueLight: "#14532d",
+      valueDark: "#A8F0CB",
+      bgColor: "rgba(26, 77, 46, 0.2)",
+      hoverBorder: "hover:border-emerald-700/35 dark:hover:border-[#A8F0CB]/40",
+      image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/coconut.jpg",
       state: "Karnataka",
-      districts: "3+ Districts"
     },
     {
       key: "biochar",
       name: "Biochar",
-      subtitle: "Carbon Sequestration",
-      icon: <Flame className="w-6 h-6" />,
+      subtitle: "Net Weight Collected",
+      icon: <Flame className="w-6 h-6" strokeWidth={1.75} />,
       color: "#8B4513",
-      bgColor: "rgba(139, 69, 19, 0.1)",
-      image: "https://images.unsplash.com/photo-1666987570506-f8c3e05b6c58?w=600",
-      state: "Various",
-      districts: "Coming Soon",
-      locked: true
-    }
+      valueLight: "#9a3412",
+      valueDark: "#F8C887",
+      bgColor: "rgba(139, 69, 19, 0.22)",
+      hoverBorder: "hover:border-amber-700/40 dark:hover:border-[#F8C887]/45",
+      image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/11.webp",
+      state: "Telangana & AP",
+    },
+    {
+      key: "biodigester",
+      name: "Biodigester",
+      subtitle: "Farmer submissions",
+      icon: <Droplets className="w-6 h-6" strokeWidth={1.75} />,
+      color: "#0d9488",
+      valueLight: "#0f766e",
+      valueDark: "#6CEADB",
+      bgColor: "rgba(13, 148, 136, 0.22)",
+      hoverBorder: "hover:border-teal-600/40 dark:hover:border-[#6CEADB]/45",
+      image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/biodigestor+(1).webp",
+      state: "Andhra Pradesh, Karnataka & Rajasthan",
+    },
   ];
+
+  const getProjectMetricDisplay = (projectKey) => {
+    if (loading) return { kind: "loading" };
+    if (projectKey === "varri") {
+      const a = varriPlotLandAcres(stats?.varri_total_plot_land_area_acres);
+      if (a > 0) {
+        return {
+          kind: "parts",
+          value: Number(stats.varri_total_plot_land_area_acres).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+          unit: "acres",
+        };
+      }
+      return { kind: "raw", text: "—" };
+    }
+    if (projectKey === "agroforestry") {
+      const acres = Number(stats?.agroforestry_total_plot_land_area_acres ?? 0);
+      if (Number.isFinite(acres) && acres > 0) {
+        return {
+          kind: "parts",
+          value: acres.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+          unit: "acres",
+        };
+      }
+      const n = stats?.by_project_type?.agroforestry ?? 0;
+      return n > 0 ? { kind: "raw", text: `${Number(n).toLocaleString()}` } : { kind: "raw", text: "—" };
+    }
+    if (projectKey === "biochar") {
+      const ton = Number(stats?.biochar_total_net_weight_ton ?? 0);
+      if (Number.isFinite(ton) && ton > 0) {
+        return { kind: "parts", value: Math.round(ton).toLocaleString(), unit: "tons" };
+      }
+      return { kind: "raw", text: getBiocharDisplayValue(stats) };
+    }
+    if (projectKey === "biodigester") {
+      const n = stats?.by_project_type?.biodigester ?? 0;
+      return { kind: "parts", value: n.toLocaleString(), unit: "units" };
+    }
+    return { kind: "raw", text: (stats?.by_project_type?.[projectKey] ?? 0).toLocaleString() };
+  };
 
   useEffect(() => {
     if (!isLoggedIn) {
       navigate("/login");
       return;
     }
+
+    const toCount = (v) => {
+      const n = Number(v ?? 0);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+
+    const toAcres = (v) => {
+      const n = Number(v ?? 0);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+
+    const mergeProjectCounts = (incoming, previous) => {
+      if (!incoming || typeof incoming !== "object") return previous || incoming;
+      const prev = previous && typeof previous === "object" ? previous : {};
+
+      const prevByType = prev.by_project_type && typeof prev.by_project_type === "object"
+        ? prev.by_project_type
+        : {};
+      const nextByType = incoming.by_project_type && typeof incoming.by_project_type === "object"
+        ? incoming.by_project_type
+        : {};
+
+      const keepNonZero = (nextVal, prevVal) => {
+        const n = toCount(nextVal);
+        const p = toCount(prevVal);
+        return n === 0 && p > 0 ? p : n;
+      };
+
+      const keepNonZeroAcres = (nextVal, prevVal) => {
+        const n = toAcres(nextVal);
+        const p = toAcres(prevVal);
+        return n === 0 && p > 0 ? p : n;
+      };
+
+      const mergedByType = {
+        ...nextByType,
+        biochar: keepNonZero(nextByType.biochar, prevByType.biochar ?? prev.biochar_count),
+        biodigester: keepNonZero(nextByType.biodigester, prevByType.biodigester ?? prev.biodigester_count),
+      };
+
+      const merged = {
+        ...incoming,
+        by_project_type: mergedByType,
+        varri_count: toCount(incoming.varri_count ?? mergedByType.varri),
+        agroforestry_count: toCount(incoming.agroforestry_count ?? mergedByType.agroforestry),
+        biochar_count: toCount(incoming.biochar_count ?? mergedByType.biochar),
+        biochar_total_net_weight_ton: toCount(
+          incoming.biochar_total_net_weight_ton ?? prev.biochar_total_net_weight_ton,
+        ),
+        biodigester_count: toCount(incoming.biodigester_count ?? mergedByType.biodigester),
+        varri_total_plot_land_area_acres: keepNonZeroAcres(
+          incoming.varri_total_plot_land_area_acres,
+          prev.varri_total_plot_land_area_acres,
+        ),
+        agroforestry_total_plot_land_area_acres: keepNonZeroAcres(
+          incoming.agroforestry_total_plot_land_area_acres,
+          prev.agroforestry_total_plot_land_area_acres,
+        ),
+      };
+
+      merged.by_project_type = {
+        ...mergedByType,
+        varri: toCount(merged.varri_count),
+        agroforestry: toCount(merged.agroforestry_count),
+        biochar: toCount(merged.biochar_count),
+        biodigester: toCount(merged.biodigester_count),
+      };
+      merged.total_projects =
+        merged.by_project_type.varri +
+        merged.by_project_type.agroforestry +
+        merged.by_project_type.biochar +
+        merged.by_project_type.biodigester;
+
+      return merged;
+    };
     
     const fetchStats = async () => {
-      setLoading(true);
+      // If cached stats exist, keep values visible and refresh in background.
+      setLoading(!hasInitialCachedStats.current);
       try {
         const data = await getOverviewStats();
-        setStats(data);
+        setStats((prev) => {
+          const merged = mergeProjectCounts(data, prev);
+          try {
+            window.localStorage.setItem(
+              DASHBOARD_STATS_CACHE_KEY,
+              JSON.stringify(merged),
+            );
+          } catch {
+            // Ignore storage failures (private mode / quota).
+          }
+          return merged;
+        });
       } catch (error) {
         console.error('Error loading stats:', error);
       } finally {
@@ -98,48 +269,43 @@ const Dashboard = () => {
   };
 
   const handleProjectClick = (projectKey) => {
-    if (projectKey === 'biochar') return; // Locked
+    if (projectKey === "varri") {
+      navigate("/insights/varri");
+      return;
+    }
+    if (projectKey === "agroforestry") {
+      navigate("/insights/agroforestry");
+      return;
+    }
+    if (projectKey === "biochar") {
+      navigate("/insights/biochar");
+      return;
+    }
+    if (projectKey === "biodigester") {
+      navigate("/insights/biodigester");
+      return;
+    }
     navigate(`/map/${projectKey}`);
-  };
-
-  const handleViewMap = () => {
-    navigate("/map");
   };
 
   if (!isLoggedIn) return null;
 
   return (
-    <div className="min-h-screen bg-[#F5F7F2]" data-testid="dashboard">
+    <div className="min-h-screen bg-[#F5F7F2] dark:bg-[#0b1712] dashboard-shell" data-testid="dashboard">
       {/* Header */}
-      <header className="bg-white border-b border-[#E1F2E6] sticky top-0 z-50">
+      <header className="bg-white/90 dark:bg-[#0f1f18]/90 border-b border-[#E1F2E6] dark:border-[#274236] sticky top-0 z-50 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#1A4D2E] rounded-xl flex items-center justify-center">
-              <MapPin className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="font-bold text-xl text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                AgriGeo
-              </h1>
-              <p className="text-xs text-slate-500">Multi-Project Dashboard</p>
-            </div>
+            <BrandLogo />
           </div>
 
           <div className="flex items-center gap-4">
-            <Button
-              onClick={handleViewMap}
-              data-testid="view-map-btn"
-              className="bg-[#1A4D2E] hover:bg-[#163D26] text-white rounded-xl flex items-center gap-2"
-            >
-              <Map className="w-4 h-4" />
-              View Map
-            </Button>
-
+            <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="rounded-xl flex items-center gap-2" data-testid="user-menu-btn">
+                <Button variant="outline" className="rounded-xl flex items-center gap-2 dark:border-[#365545] dark:text-[#d9f7e7]" data-testid="user-menu-btn">
                   <User className="w-4 h-4" />
-                  <span className="hidden sm:inline">{user?.name || "Demo User"}</span>
+                  <span className="hidden sm:inline">{user?.name || "User"}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
@@ -156,210 +322,140 @@ const Dashboard = () => {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-8">
         {/* Welcome Section */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-[#123220] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
-            Welcome back, {user?.name?.split(' ')[0] || 'User'}!
+        <div className="mb-8 dashboard-hero rounded-3xl p-7 md:p-8 border border-[#DDEFE3] dark:border-[#2c4a3d]">
+          <h2 className="text-2xl md:text-3xl font-bold text-[#123220] dark:text-[#ecfff4] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
+            Welcome To, Sow & Reap
           </h2>
-          <p className="text-slate-600">
+          <p className="text-slate-600 dark:text-slate-300 max-w-3xl">
             Track agricultural sustainability projects across India with geo-drilldown capabilities.
           </p>
-        </div>
-
-        {/* Stats Overview */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          {loading ? (
-            Array(4).fill(0).map((_, i) => (
-              <Card key={i} className="p-6 rounded-2xl">
-                <Skeleton className="h-4 w-24 mb-2" />
-                <Skeleton className="h-8 w-20" />
-              </Card>
-            ))
-          ) : (
-            <>
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-[#E1F2E6] rounded-xl flex items-center justify-center">
-                    <BarChart3 className="w-5 h-5 text-[#1A4D2E]" />
-                  </div>
-                  <span className="text-sm text-slate-500">Total Records</span>
-                </div>
-                <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  {stats?.total_projects?.toLocaleString() || '77,572'}
-                </div>
-              </Card>
-
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center">
-                    <Wheat className="w-5 h-5 text-green-700" />
-                  </div>
-                  <span className="text-sm text-slate-500">Varri Records</span>
-                </div>
-                <div className="text-3xl font-bold text-green-700" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  {stats?.varri_count?.toLocaleString() || '62,194'}
-                </div>
-              </Card>
-
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
-                    <Trees className="w-5 h-5 text-emerald-800" />
-                  </div>
-                  <span className="text-sm text-slate-500">Agroforestry</span>
-                </div>
-                <div className="text-3xl font-bold text-emerald-800" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  {stats?.agroforestry_count?.toLocaleString() || '15,378'}
-                </div>
-              </Card>
-
-              <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6] lift-hover">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
-                    <Layers className="w-5 h-5 text-amber-700" />
-                  </div>
-                  <span className="text-sm text-slate-500">States Covered</span>
-                </div>
-                <div className="text-3xl font-bold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                  2
-                </div>
-              </Card>
-            </>
-          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Badge className="bg-white dark:bg-[#163126] text-[#1A4D2E] dark:text-[#a2ebc4] border border-[#CFE8D8] dark:border-[#325846]">Live API data</Badge>
+            <Badge className="bg-white dark:bg-[#163126] text-[#1A4D2E] dark:text-[#a2ebc4] border border-[#CFE8D8] dark:border-[#325846]">Geo drilldown</Badge>
+            <Badge className="bg-white dark:bg-[#163126] text-[#1A4D2E] dark:text-[#a2ebc4] border border-[#CFE8D8] dark:border-[#325846]">Multi-project tracking</Badge>
+          </div>
         </div>
 
         {/* Project Cards */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-semibold text-[#123220]" style={{ fontFamily: 'Manrope, sans-serif' }}>
+        <div className="mb-10">
+          <div className="mb-8 max-w-2xl">
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#3F8F5E] dark:text-[#6effa8]/85 mb-2"
+              style={{ fontFamily: "Manrope, sans-serif" }}
+            >
+              Programs
+            </p>
+            <h3
+              className="text-2xl md:text-[1.75rem] font-bold text-[#123220] dark:text-[#ecfff4] tracking-tight"
+              style={{ fontFamily: "Manrope, sans-serif" }}
+            >
               Projects by Type
             </h3>
-            <Button
-              variant="ghost"
-              onClick={handleViewMap}
-              className="text-[#3F8F5E] hover:text-[#1A4D2E] hover:bg-[#E1F2E6]"
-            >
-              View All on Map
-              <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+              Open insights for a program or view everything on the map with district drilldown.
+            </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
-            {projectCards.map((project) => (
-              <Card
-                key={project.key}
-                onClick={() => handleProjectClick(project.key)}
-                data-testid={`project-card-${project.key}`}
-                className={`overflow-hidden rounded-2xl border border-[#E1F2E6] bg-white lift-hover group ${project.locked ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
-              >
-                <div className="relative h-40 overflow-hidden">
-                  <img
-                    src={project.image}
-                    alt={project.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                  <div
-                    className="absolute top-3 left-3 w-10 h-10 rounded-xl flex items-center justify-center"
-                    style={{ backgroundColor: project.bgColor }}
-                  >
-                    <span style={{ color: project.color }}>{project.icon}</span>
-                  </div>
-                  {project.locked && (
-                    <div className="absolute top-3 right-3 w-8 h-8 rounded-lg bg-black/50 flex items-center justify-center">
-                      <Lock className="w-4 h-4 text-white" />
+          <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5 md:gap-6 projects-grid">
+            {projectCards.map((project) => {
+              const metric = getProjectMetricDisplay(project.key);
+              const valueColor = isDark ? project.valueDark : project.valueLight;
+              return (
+                <Card
+                  key={project.key}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleProjectClick(project.key)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleProjectClick(project.key);
+                    }
+                  }}
+                  data-testid={`project-card-${project.key}`}
+                  className={[
+                    "project-card-premium overflow-hidden rounded-[1.25rem]",
+                    "flex h-full flex-col",
+                    "border border-[#E1F2E6] dark:border-[#2a4236]/90",
+                    "bg-white dark:bg-[#0c1814]",
+                    "lift-hover group cursor-pointer project-tile",
+                    project.hoverBorder,
+                  ].join(" ")}
+                >
+                  <div className="relative h-[11.5rem] shrink-0 sm:h-48 overflow-hidden">
+                    <img
+                      src={project.image}
+                      alt={project.name}
+                      className="project-card-media absolute inset-0 w-full h-full object-cover"
+                    />
+                    <div
+                      className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10"
+                      aria-hidden
+                    />
+                    <div
+                      className="absolute top-3.5 left-3.5 w-11 h-11 rounded-2xl flex items-center justify-center shadow-lg backdrop-blur-md border border-white/15"
+                      style={{ backgroundColor: project.bgColor }}
+                    >
+                      <span style={{ color: project.color }}>{project.icon}</span>
                     </div>
-                  )}
-                  <div className="absolute bottom-3 left-3 right-3">
-                    <Badge className="bg-white/90 text-slate-700 text-xs">
-                      {project.state}
-                    </Badge>
+                    <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+                      <Badge className="bg-white/92 dark:bg-[#0a1612]/75 text-slate-800 dark:text-[#dff9ea] text-[11px] font-medium px-2.5 py-0.5 border border-white/50 dark:border-[#3d6b52]/55 shadow-sm backdrop-blur-sm">
+                        {project.state}
+                      </Badge>
+                      <div
+                        className="project-card-chevron-wrap flex h-9 w-9 items-center justify-center rounded-full bg-black/25 text-white/95 backdrop-blur-sm border border-white/10"
+                        aria-hidden
+                      >
+                        <ChevronRight className="w-4 h-4" strokeWidth={2.25} />
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="p-5">
-                  <h4 className="font-semibold text-lg text-[#123220] mb-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                    {project.name}
-                  </h4>
-                  <p className="text-sm text-slate-500 mb-3">{project.subtitle}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xl font-bold" style={{ color: project.color }}>
-                      {loading ? (
-                        <Skeleton className="h-8 w-16" />
-                      ) : project.locked ? (
-                        '—'
-                      ) : (
-                        (stats?.by_project_type?.[project.key] || 0).toLocaleString()
-                      )}
-                    </span>
-                    <Badge variant="outline" className="text-xs">
-                      {project.districts}
-                    </Badge>
+                  <div className="relative flex flex-1 flex-col p-5 sm:p-6 border-t border-[#eef6f1] dark:border-white/[0.06]">
+                    <h4
+                      className="break-normal text-lg font-semibold leading-snug tracking-tight text-[#123220] dark:text-[#f0fff7]"
+                      style={{ fontFamily: "Manrope, sans-serif" }}
+                    >
+                      {project.name}
+                    </h4>
+                    <p className="mt-1 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+                      {project.subtitle}
+                    </p>
+                    <div className="mt-auto border-t border-[#e6eeea] pt-3 dark:border-white/[0.08]">
+                      <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 text-right">
+                        {metric.kind === "loading" ? (
+                          <Skeleton className="h-9 w-28" />
+                        ) : metric.kind === "parts" ? (
+                          <>
+                            <span
+                              className="text-[1.65rem] font-bold tabular-nums tracking-tight leading-none sm:text-[1.75rem]"
+                              style={{ color: valueColor, fontFamily: "Manrope, sans-serif" }}
+                            >
+                              {metric.value}
+                            </span>
+                            <span
+                              className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] opacity-85"
+                              style={{ color: valueColor }}
+                            >
+                              {metric.unit}
+                            </span>
+                          </>
+                        ) : (
+                          <span
+                            className="text-2xl font-bold tabular-nums leading-none"
+                            style={{ color: valueColor, fontFamily: "Manrope, sans-serif" }}
+                          >
+                            {metric.text}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         </div>
 
-        {/* Region Overview */}
-        <div className="grid md:grid-cols-2 gap-6">
-          <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6]">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center">
-                <MapPin className="w-5 h-5 text-green-700" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-[#123220]">Telangana</h4>
-                <p className="text-xs text-slate-500">Varri (Rice) Project</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <span className="text-slate-500">Districts:</span>
-                <span className="font-medium ml-2">6</span>
-              </div>
-              <div>
-                <span className="text-slate-500">Mandals:</span>
-                <span className="font-medium ml-2">14</span>
-              </div>
-            </div>
-            <Button 
-              variant="outline" 
-              className="w-full mt-4 text-green-700 border-green-200 hover:bg-green-50"
-              onClick={() => navigate('/map/varri')}
-            >
-              Explore Varri Data
-            </Button>
-          </Card>
-
-          <Card className="p-6 rounded-2xl bg-white border border-[#E1F2E6]">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
-                <MapPin className="w-5 h-5 text-emerald-800" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-[#123220]">Karnataka</h4>
-                <p className="text-xs text-slate-500">Agroforestry (Coconut) Project</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <span className="text-slate-500">Districts:</span>
-                <span className="font-medium ml-2">3+</span>
-              </div>
-              <div>
-                <span className="text-slate-500">Blocks:</span>
-                <span className="font-medium ml-2">Multiple</span>
-              </div>
-            </div>
-            <Button 
-              variant="outline" 
-              className="w-full mt-4 text-emerald-800 border-emerald-200 hover:bg-emerald-50"
-              onClick={() => navigate('/map/agroforestry')}
-            >
-              Explore Agroforestry Data
-            </Button>
-          </Card>
-        </div>
       </main>
     </div>
   );
