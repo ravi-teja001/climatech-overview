@@ -1,6 +1,6 @@
 # Mirrors `main` to https://github.com/ravitejaui01/climatech-overview after each push.
 #
-# One-time setup (GitHub → ravi-teja001/climatech-overview → Settings → Secrets → Actions):
+# One-time setup (GitHub → ravitejaui01/climatech-overview → Settings → Secrets → Actions):
 #   Create secret: RAVITEJUI01_MIRROR_TOKEN
 #   Value: a Personal Access Token (classic) from ravitejaui01 with `repo` scope.
 #
@@ -27,7 +27,7 @@ jobs:
           MIRROR_TOKEN: ${{ secrets.RAVITEJUI01_MIRROR_TOKEN }}
         run: |
           if [ -z "${MIRROR_TOKEN}" ]; then
-            echo "RAVITEJUI01_MIRROR_TOKEN is not set — skipping mirror (push to ravi-teja001 still succeeded)."
+            echo "RAVITEJUI01_MIRROR_TOKEN is not set — skipping mirror (push to ravitejaui01 still succeeded)."
             exit 0
           fi
           git remote add mirror "https://x-access-token:${MIRROR_TOKEN}@github.com/ravitejaui01/climatech-overview.git"
