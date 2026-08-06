@@ -75,6 +75,11 @@ code, pre {
     background: white !important;
 }
 
+/* Varri Telangana L0: subtle ring readout inside spotlight hole (veil is the black Polygon layer) */
+.leaflet-pane svg path.mapview-varri-l0-ring-focus {
+    opacity: 1;
+}
+
 /* Custom Map Markers */
 .custom-marker {
     background: var(--primary-700);
@@ -117,6 +122,49 @@ code, pre {
     background: rgba(34, 58, 24, 0.94);
     border: 1px solid rgba(160, 219, 123, 0.22);
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+}
+
+/** Varri map: teal-tinted glass (PROJECT_TYPES.varri #059669 family). */
+.glass-panel-varri {
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(5, 150, 105, 0.22);
+    box-shadow: 0 10px 36px rgba(5, 150, 105, 0.08);
+}
+
+.dark .glass-panel-varri {
+    /* Frosted glass — avoid near-black slabs over the satellite map */
+    background: rgba(18, 42, 32, 0.52);
+    border: 1px solid rgba(53, 243, 142, 0.22);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+/** Mangroves map: lagoon / coral tint (accent #0E7490, rings coral–teal). */
+.glass-panel-mangrove {
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(14, 116, 144, 0.22);
+    box-shadow: 0 10px 36px rgba(14, 116, 144, 0.08);
+}
+
+.dark .glass-panel-mangrove {
+    background: rgba(10, 26, 32, 0.55);
+    border: 1px solid rgba(30, 58, 69, 0.85);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.varri-map-page-shell {
+    background-color: #ecf8f3;
+}
+
+.dark .varri-map-page-shell {
+    background-color: #081610;
 }
 
 .agro-map-page-shell {
@@ -458,4 +506,95 @@ code, pre {
 @keyframes scaleIn {
     from { opacity: 0; transform: scale(0.95); }
     to { opacity: 1; transform: scale(1); }
+}
+
+/* Varri isolate line + pill pane: above farmer canvas (z 450), shadow (500), marker (600), peers (665+) */
+.leaflet-container .leaflet-mapviewVarriIsolateLabel-pane {
+    z-index: 920 !important;
+}
+
+/* Varri Telangana: isolate callout — horizontal leg meets pill’s left edge (left-center icon anchor) */
+.mapview-varri-isolate-district-label {
+    background: transparent !important;
+    border: none !important;
+}
+
+.mapview-biochar-sagar-plant-icon {
+    background: transparent !important;
+    border: none !important;
+    line-height: 0 !important;
+}
+
+/* India L0 map: hub callout text only (leader is a Leaflet Polyline) */
+.all-radisu-hub-map-label-icon {
+    background: transparent !important;
+    border: none !important;
+    line-height: 0 !important;
+}
+
+/** Glass pill — same slate-900 family as before, blurred map behind (matches legend glass vibe). */
+.all-radisu-hub-map-label-icon .all-radisu-hub-label-pill {
+    display: inline-block;
+    max-width: 100%;
+    padding: 5px 11px;
+    border-radius: 11px;
+    background: rgba(15, 23, 42, 0.52);
+    border: 1px solid rgba(248, 250, 252, 0.2);
+    box-shadow: 0 4px 22px rgba(0, 0, 0, 0.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    backdrop-filter: blur(14px) saturate(1.15);
+}
+
+@keyframes all-radisu-callout-line-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+/* All-radisu map only (not the page shell): preferCanvas + custom panes can leave canvases that steal hits (#6797). */
+.all-radisu-map-root .leaflet-overlay-pane canvas {
+    pointer-events: none !important;
+}
+
+[data-testid="all-radisu"] .leaflet-pane svg path.all-radisu-intro-callout-line,
+.all-radisu-map-root .leaflet-pane svg path.all-radisu-intro-callout-line {
+    stroke-dasharray: 2600;
+    stroke-dashoffset: 2600;
+    animation: all-radisu-callout-line-draw 0.1s cubic-bezier(0.33, 0.12, 0.25, 1) forwards;
+}
+
+@keyframes all-radisu-hub-label-intro {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.leaflet-div-icon.all-radisu-hub-intro-label-in {
+    animation: all-radisu-hub-label-intro 0.1s ease forwards;
+    opacity: 0;
+}
+
+/**
+ * All-radisu: tooltip/popup panes are raised above vector hit layers (z 1200 vs 625) so KPI
+ * panels show above zoom/legend. Empty pane divs still use pointer-events: auto by default and
+ * would steal every hover/click from the map — pass events through except on open popups.
+ */
+[data-testid="all-radisu"] .leaflet-tooltip-pane,
+.all-radisu-map-root .leaflet-tooltip-pane {
+    pointer-events: none !important;
+}
+[data-testid="all-radisu"] .leaflet-popup-pane,
+.all-radisu-map-root .leaflet-popup-pane {
+    pointer-events: none !important;
+}
+[data-testid="all-radisu"] .leaflet-popup,
+[data-testid="all-radisu"] .leaflet-popup-content-wrapper,
+.all-radisu-map-root .leaflet-popup,
+.all-radisu-map-root .leaflet-popup-content-wrapper {
+    pointer-events: auto !important;
 }

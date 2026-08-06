@@ -10,16 +10,31 @@ import {
   Wheat,
 } from "lucide-react";
 import {
-  getVarriStatsByDistrict,
-  getVarriStatsByMandal,
-  getVarriStatsBySeason,
-  getVarriUniqueVillageCountByDistrict,
+  getVarriPublishedDistrictMarkers,
   PROJECT_TYPES,
 } from "@/data/supabaseApi";
+import {
+  VARRI_HEADLINE_TOTAL_AREA_ACRES,
+  VARRI_HEADLINE_TOTAL_FARMERS,
+} from "@/data/varriHeadlineKpi";
 import { VARRI_OVERVIEW } from "@/theme/varriOverviewTheme";
 import ThemeToggle from "@/components/ThemeToggle";
 
 const PIE_BLUE_RAMP = VARRI_OVERVIEW.pieBlueRamp;
+
+const PUBLISHED_DISTRICT_ROWS = getVarriPublishedDistrictMarkers()
+  .map((d) => ({ name: d.district || d.name, records: d.total_projects || 0 }))
+  .sort((a, b) => b.records - a.records);
+
+/** Published overview values used by the approved Varri insights design. */
+const PUBLISHED_MANDAL_SUMMARY = PUBLISHED_DISTRICT_ROWS.map((d) => {
+  const detail = {
+    Jagtial: { mandals: 5, villages: 61 },
+    "Rajanna Sircilla": { mandals: 6, villages: 63 },
+    Peddapalli: { mandals: 6, villages: 74 },
+  }[d.name] || { mandals: 0, villages: 0 };
+  return { ...d, ...detail };
+});
 
 function fillsByAscendingValues(data, ramp = PIE_BLUE_RAMP) {
   const n = data.length;
@@ -40,25 +55,29 @@ const VarriInsights = () => {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const { isLoggedIn } = React.useContext(AuthContext);
-  const [districtRows, setDistrictRows] = useState(() => {
+  const [districtRows] = useState(() => {
     try {
       const raw = window.localStorage.getItem(VARRI_OVERVIEW_CACHE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
-      return Array.isArray(parsed?.districtRows) ? parsed.districtRows : [];
+      return Array.isArray(parsed?.districtRows) && parsed.districtRows.length
+        ? parsed.districtRows
+        : PUBLISHED_DISTRICT_ROWS;
     } catch {
-      return [];
+      return PUBLISHED_DISTRICT_ROWS;
     }
   });
-  const [mandalSummary, setMandalSummary] = useState(() => {
+  const [mandalSummary] = useState(() => {
     try {
       const raw = window.localStorage.getItem(VARRI_OVERVIEW_CACHE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
-      return Array.isArray(parsed?.mandalSummary) ? parsed.mandalSummary : [];
+      return Array.isArray(parsed?.mandalSummary) && parsed.mandalSummary.length
+        ? parsed.mandalSummary
+        : PUBLISHED_MANDAL_SUMMARY;
     } catch {
-      return [];
+      return PUBLISHED_MANDAL_SUMMARY;
     }
   });
-  const [seasonRows, setSeasonRows] = useState(() => {
+  const [seasonRows] = useState(() => {
     try {
       const raw = window.localStorage.getItem(VARRI_OVERVIEW_CACHE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
@@ -67,8 +86,7 @@ const VarriInsights = () => {
       return [];
     }
   });
-  const hasCachedData = districtRows.length > 0 || mandalSummary.length > 0 || seasonRows.length > 0;
-  const [loading, setLoading] = useState(!hasCachedData);
+  const [loading] = useState(false);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -76,70 +94,7 @@ const VarriInsights = () => {
       return;
     }
 
-    let cancelled = false;
-    (async () => {
-      setLoading(!hasCachedData);
-      try {
-        const districts = await getVarriStatsByDistrict();
-        if (cancelled) return;
-        const sorted = [...(districts || [])].sort(
-          (a, b) => (b.total_projects || 0) - (a.total_projects || 0),
-        );
-        setDistrictRows(
-          sorted.map((d) => ({
-            name: d.district || d.name,
-            records: d.total_projects || 0,
-          })),
-        );
-
-        const [mandalData, seasonStats] = await Promise.all([
-          Promise.all(
-            sorted.map(async (d) => {
-              const dist = d.district || d.name;
-              const [mandals, villages] = await Promise.all([
-                getVarriStatsByMandal(dist),
-                getVarriUniqueVillageCountByDistrict(dist),
-              ]);
-              return {
-                name: dist,
-                mandals: (mandals || []).length,
-                villages,
-                records: d.total_projects || 0,
-              };
-            }),
-          ),
-          getVarriStatsBySeason(),
-        ]);
-        if (!cancelled) {
-          setMandalSummary(mandalData);
-          setSeasonRows(seasonStats || []);
-          try {
-            window.localStorage.setItem(
-              VARRI_OVERVIEW_CACHE_KEY,
-              JSON.stringify({
-                districtRows: sorted.map((d) => ({
-                  name: d.district || d.name,
-                  records: d.total_projects || 0,
-                })),
-                mandalSummary: mandalData,
-                seasonRows: seasonStats || [],
-              }),
-            );
-          } catch {
-            // Ignore localStorage failures.
-          }
-        }
-      } catch (e) {
-        console.error(e);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isLoggedIn, navigate]); // eslint-disable-line react-hooks/exhaustive-deps -- omit hasCachedData (avoid refetch after hydrate)
+  }, [isLoggedIn, navigate]);
 
   const recordsPieData = useMemo(
     () =>
@@ -162,12 +117,6 @@ const VarriInsights = () => {
 
   const recordsPieFills = useMemo(
     () => fillsByAscendingValues(recordsPieData),
-    [recordsPieData],
-  );
-
-  const recordsPieTotal = useMemo(
-    () =>
-      recordsPieData.reduce((s, d) => s + Number(d.value ?? 0), 0),
     [recordsPieData],
   );
 
@@ -303,7 +252,16 @@ const VarriInsights = () => {
             <Button
               className="rounded-xl text-white shadow-md border-0 transition-all hover:brightness-110 active:brightness-95"
               style={{ backgroundColor: "#05aa51" }}
-              onClick={() => navigate("/map/varri")}
+              onClick={() =>
+                navigate("/map/varri", {
+                  state: {
+                    mapviewIndiaPeerDrill: {
+                      projectType: "varri",
+                      mode: "state-overview",
+                    },
+                  },
+                })
+              }
             >
               <Map className="w-4 h-4 mr-2" />
               Open map
@@ -329,7 +287,8 @@ const VarriInsights = () => {
             >
               <span>Distribution of acres values</span>
               <span className="text-lg font-bold tabular-nums" style={{ color: theme.forest }}>
-                74,989.15 ACRES
+                {Number(VARRI_HEADLINE_TOTAL_AREA_ACRES).toLocaleString("en-IN")}{" "}
+                ACRES
               </span>
             </h2>
             <p
@@ -343,8 +302,10 @@ const VarriInsights = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch">
             <VarriAnalyticsPieCard
               title="Total farmers"
-              titleCount={recordsPieData.length > 0 ? recordsPieTotal : undefined}
-              subtitle="Farmers aggregated per Telangana district"
+              titleCount={
+                recordsPieData.length > 0 ? VARRI_HEADLINE_TOTAL_FARMERS : undefined
+              }
+              subtitle=""
               data={recordsPieData}
               fills={recordsPieFills}
               loading={loading}
@@ -352,7 +313,7 @@ const VarriInsights = () => {
             <VarriAnalyticsPieCard
               title="VPAS wise farmers"
               titleCount={seasonPieData.length > 0 ? seasonPieTotal : undefined}
-              subtitle="Farmers grouped by VPAS classification"
+              subtitle=""
               data={seasonPieData}
               fills={seasonPieFills}
               loading={loading}
@@ -360,7 +321,7 @@ const VarriInsights = () => {
             <VarriAnalyticsPieCard
               title="Mandals per district"
               titleCount={mandalPieData.length > 0 ? mandalPieTotal : undefined}
-              subtitle="Mandal count with Varri data in each Telangana district"
+              subtitle=""
               data={mandalPieData}
               fills={mandalPieFills}
               loading={loading}
@@ -368,7 +329,7 @@ const VarriInsights = () => {
             <VarriAnalyticsPieCard
               title="Villages by district"
               titleCount={villagePieData.length > 0 ? villagePieTotal : undefined}
-              subtitle="Distinct villages with Varri farmer records in each Telangana district"
+              subtitle=""
               data={villagePieData}
               fills={villagePieFills}
               loading={loading}
@@ -381,7 +342,16 @@ const VarriInsights = () => {
             size="lg"
             className="rounded-xl px-10 text-white shadow-lg border-0 transition-all hover:brightness-110 active:brightness-95"
             style={{ backgroundColor: "#05aa51" }}
-            onClick={() => navigate("/map/varri")}
+            onClick={() =>
+              navigate("/map/varri", {
+                state: {
+                  mapviewIndiaPeerDrill: {
+                    projectType: "varri",
+                    mode: "state-overview",
+                  },
+                },
+              })
+            }
           >
             <Map className="w-5 h-5 mr-2" />
             Continue to map

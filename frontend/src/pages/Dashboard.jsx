@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { AuthContext } from "@/App";
@@ -20,10 +20,24 @@ import {
   LogOut,
   ChevronRight,
   Wheat,
+  Factory,
+  Waves,
+  Sparkles,
 } from "lucide-react";
-import { getOverviewStats } from "@/data/supabaseApi";
+import { getOverviewStats, BIOCHAR_STAKEHOLDER_NET_WEIGHT_TONS } from "@/data/supabaseApi";
+import { MANGROVE_PUBLISHED_KPIS } from "@/data/mangrovePublishedKpis";
+import { ARTISANAL_PUBLISHED_FARM_LAND_ACRES } from "@/data/biocharArtisanalAnalytics";
+import { VARRI_HEADLINE_TOTAL_AREA_ACRES } from "@/data/varriHeadlineKpi";
+import { BIODIGESTER_HEADLINE_UNITS } from "@/data/biodigesterDisplayKpi";
+import {
+  BIO_GAS_INSIGHTS_TELANGANA_REGION,
+  BIO_GAS_INSIGHTS_TELANGANA_STATE_KEY,
+} from "@/data/bioGasRajasthanStatic";
 import ThemeToggle from "@/components/ThemeToggle";
 import BrandLogo from "@/components/BrandLogo";
+
+/** Headline unit count on Dashboard (Rajasthan map uses its own program total). */
+const DASHBOARD_BIOGAS_CARD_UNITS = 2;
 
 const Dashboard = () => {
   const DASHBOARD_STATS_CACHE_KEY = "agrigeo.dashboard.stats.v1";
@@ -46,8 +60,14 @@ const Dashboard = () => {
 
   const getBiocharDisplayValue = (s) => {
     const ton = Number(s?.biochar_total_net_weight_ton ?? 0);
-    if (Number.isFinite(ton) && ton > 0) return `${Math.round(ton)}`;
-    return `${Number(s?.biochar_count ?? 0).toLocaleString()}`;
+    const rows = Number(s?.biochar_count ?? 0);
+    if (
+      (Number.isFinite(ton) && ton > 0) ||
+      (Number.isFinite(rows) && rows > 0)
+    ) {
+      return `${BIOCHAR_STAKEHOLDER_NET_WEIGHT_TONS.toLocaleString()}`;
+    }
+    return "—";
   };
 
   const varriPlotLandAcres = (v) => {
@@ -68,6 +88,7 @@ const Dashboard = () => {
       hoverBorder: "hover:border-[#02A951]/40 dark:hover:border-[#6EFFA8]/45",
       image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/environmental.webp",
       state: "Telangana",
+      mapPath: "/map/varri",
     },
     {
       key: "agroforestry",
@@ -81,11 +102,12 @@ const Dashboard = () => {
       hoverBorder: "hover:border-emerald-700/35 dark:hover:border-[#A8F0CB]/40",
       image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/coconut.jpg",
       state: "Karnataka",
+      mapPath: "/map/agroforestry",
     },
     {
       key: "biochar",
-      name: "Biochar",
-      subtitle: "Net Weight Collected",
+      name: "Biochar - Industrial",
+      subtitle: "Green Carbon Powering a Sustainable Future",
       icon: <Flame className="w-6 h-6" strokeWidth={1.75} />,
       color: "#8B4513",
       valueLight: "#9a3412",
@@ -94,11 +116,28 @@ const Dashboard = () => {
       hoverBorder: "hover:border-amber-700/40 dark:hover:border-[#F8C887]/45",
       image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/11.webp",
       state: "Telangana & AP",
+      mapPath: "/map/biochar",
+    },
+    {
+      key: "biocharArtisanal",
+      name: "Biochar - Artisanal",
+      subtitle: "",
+      icon: <Sparkles className="w-6 h-6" strokeWidth={1.75} />,
+      color: "#C05621",
+      valueLight: "#9A3412",
+      valueDark: "#FDBA74",
+      bgColor: "rgba(192, 86, 33, 0.2)",
+      hoverBorder: "hover:border-orange-700/40 dark:hover:border-[#FDBA74]/45",
+      image:
+        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800&q=80&auto=format&fit=crop",
+      state: "Telangana",
+      insightsPath: "/insights/biochar-artisanal",
+      mapPath: "/map/biochar-artisanal",
     },
     {
       key: "biodigester",
       name: "Biodigester",
-      subtitle: "Farmer submissions",
+      subtitle: "Community",
       icon: <Droplets className="w-6 h-6" strokeWidth={1.75} />,
       color: "#0d9488",
       valueLight: "#0f766e",
@@ -106,7 +145,38 @@ const Dashboard = () => {
       bgColor: "rgba(13, 148, 136, 0.22)",
       hoverBorder: "hover:border-teal-600/40 dark:hover:border-[#6CEADB]/45",
       image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/biodigestor+(1).webp",
-      state: "Andhra Pradesh, Karnataka & Rajasthan",
+      state: "Andhra Pradesh, Karnataka & Odisha,Rajasthan ",
+      mapPath: "/map/biodigester",
+    },
+    {
+      key: "bioGasRajasthan",
+      name: "Bio-Gas",
+      subtitle: "Industrial",
+      icon: <Factory className="w-6 h-6" strokeWidth={1.75} />,
+      color: "#EA580C",
+      valueLight: "#C2410C",
+      valueDark: "#FDBA74",
+      bgColor: "rgba(234, 88, 12, 0.2)",
+      hoverBorder: "hover:border-orange-600/40 dark:hover:border-[#FDBA74]/45",
+      image: "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/Biogas-down-image.webp",
+      state: "Shamirpet",
+      mapPath: "/biogas-map",
+    },
+    {
+      key: "mangroves",
+      name: "Mangroves",
+      subtitle: "Coastal restoration",
+      icon: <Waves className="w-6 h-6" strokeWidth={1.75} />,
+      color: "#0E7490",
+      valueLight: "#0F5F73",
+      valueDark: "#5EEAD4",
+      bgColor: "rgba(14, 116, 144, 0.2)",
+      hoverBorder: "hover:border-cyan-700/40 dark:hover:border-[#5EEAD4]/45",
+      image:
+        "https://sowandreap-chara.s3.ap-south-2.amazonaws.com/7.webp",
+      state: "Odisha",
+      insightsPath: "/insights/mangroves",
+      mapPath: "/map/mangroves",
     },
   ];
 
@@ -117,10 +187,7 @@ const Dashboard = () => {
       if (a > 0) {
         return {
           kind: "parts",
-          value: Number(stats.varri_total_plot_land_area_acres).toLocaleString(undefined, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          }),
+          value: Number(VARRI_HEADLINE_TOTAL_AREA_ACRES).toLocaleString("en-IN"),
           unit: "acres",
         };
       }
@@ -141,16 +208,50 @@ const Dashboard = () => {
       const n = stats?.by_project_type?.agroforestry ?? 0;
       return n > 0 ? { kind: "raw", text: `${Number(n).toLocaleString()}` } : { kind: "raw", text: "—" };
     }
+    if (projectKey === "biocharArtisanal") {
+      return {
+        kind: "parts",
+        value: ARTISANAL_PUBLISHED_FARM_LAND_ACRES.toLocaleString("en-IN"),
+        unit: "acres",
+      };
+    }
     if (projectKey === "biochar") {
       const ton = Number(stats?.biochar_total_net_weight_ton ?? 0);
-      if (Number.isFinite(ton) && ton > 0) {
-        return { kind: "parts", value: Math.round(ton).toLocaleString(), unit: "tons" };
+      const rows = Number(
+        stats?.biochar_count ?? stats?.by_project_type?.biochar ?? 0,
+      );
+      const hasBiochar =
+        (Number.isFinite(ton) && ton > 0) ||
+        (Number.isFinite(rows) && rows > 0);
+      if (hasBiochar) {
+        return {
+          kind: "parts",
+          value: BIOCHAR_STAKEHOLDER_NET_WEIGHT_TONS.toLocaleString(),
+          unit: "tons",
+        };
       }
       return { kind: "raw", text: getBiocharDisplayValue(stats) };
     }
     if (projectKey === "biodigester") {
-      const n = stats?.by_project_type?.biodigester ?? 0;
-      return { kind: "parts", value: n.toLocaleString(), unit: "units" };
+      return {
+        kind: "parts",
+        value: BIODIGESTER_HEADLINE_UNITS.toLocaleString(),
+        unit: "units installed",
+      };
+    }
+    if (projectKey === "bioGasRajasthan") {
+      return {
+        kind: "parts",
+        value: DASHBOARD_BIOGAS_CARD_UNITS.toLocaleString(),
+        unit: "units",
+      };
+    }
+    if (projectKey === "mangroves") {
+      return {
+        kind: "parts",
+        value: MANGROVE_PUBLISHED_KPIS.programAreaAcres.toLocaleString("en-IN"),
+        unit: "acres",
+      };
     }
     return { kind: "raw", text: (stats?.by_project_type?.[projectKey] ?? 0).toLocaleString() };
   };
@@ -205,9 +306,19 @@ const Dashboard = () => {
         by_project_type: mergedByType,
         varri_count: toCount(incoming.varri_count ?? mergedByType.varri),
         agroforestry_count: toCount(incoming.agroforestry_count ?? mergedByType.agroforestry),
-        biochar_count: toCount(incoming.biochar_count ?? mergedByType.biochar),
-        biochar_total_net_weight_ton: toCount(
-          incoming.biochar_total_net_weight_ton ?? prev.biochar_total_net_weight_ton,
+        // Use mergedByType.biochar: incoming 0 must not win over keepNonZero(prev) via ??.
+        biochar_count: toCount(mergedByType.biochar),
+        biochar_total_net_weight_ton: keepNonZeroAcres(
+          incoming.biochar_total_net_weight_ton,
+          prev.biochar_total_net_weight_ton,
+        ),
+        biochar_total_clusters: keepNonZero(
+          incoming.biochar_total_clusters,
+          prev.biochar_total_clusters,
+        ),
+        biochar_distinct_farmers: keepNonZero(
+          incoming.biochar_distinct_farmers,
+          prev.biochar_distinct_farmers,
         ),
         biodigester_count: toCount(incoming.biodigester_count ?? mergedByType.biodigester),
         varri_total_plot_land_area_acres: keepNonZeroAcres(
@@ -281,11 +392,56 @@ const Dashboard = () => {
       navigate("/insights/biochar");
       return;
     }
+    if (projectKey === "biocharArtisanal") {
+      navigate("/insights/biochar-artisanal");
+      return;
+    }
     if (projectKey === "biodigester") {
       navigate("/insights/biodigester");
       return;
     }
+    if (projectKey === "bioGasRajasthan") {
+      navigate("/insights/bio-gas-rajasthan", {
+        state: { [BIO_GAS_INSIGHTS_TELANGANA_STATE_KEY]: BIO_GAS_INSIGHTS_TELANGANA_REGION },
+      });
+      return;
+    }
+    if (projectKey === "mangroves") {
+      navigate("/insights/mangroves");
+      return;
+    }
     navigate(`/map/${projectKey}`);
+  };
+
+  /** Match the state-overview navigation used when the same program hub is clicked on All-Radisu. */
+  const openProjectMap = (project) => {
+    const fromAllRadisu = { mapviewFromAllRadisu: true };
+    const stateOverviewProjects = {
+      varri: "varri",
+      agroforestry: "agroforestry",
+      mangroves: "mangroves",
+      biocharArtisanal: "biocharArtisanal",
+    };
+    const stateOverviewProject = stateOverviewProjects[project.key];
+    if (stateOverviewProject) {
+      navigate(project.mapPath, {
+        state: {
+          ...fromAllRadisu,
+          mapviewIndiaPeerDrill: {
+            projectType: stateOverviewProject,
+            mode: "state-overview",
+          },
+        },
+      });
+      return;
+    }
+    if (project.key === "bioGasRajasthan") {
+      navigate(project.mapPath, {
+        state: { ...fromAllRadisu, bioGasMapRegion: "telangana" },
+      });
+      return;
+    }
+    navigate(project.mapPath, { state: fromAllRadisu });
   };
 
   if (!isLoggedIn) return null;
@@ -294,12 +450,36 @@ const Dashboard = () => {
     <div className="min-h-screen bg-[#F5F7F2] dark:bg-[#0b1712] dashboard-shell" data-testid="dashboard">
       {/* Header */}
       <header className="bg-white/90 dark:bg-[#0f1f18]/90 border-b border-[#E1F2E6] dark:border-[#274236] sticky top-0 z-50 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 shrink-0">
             <BrandLogo />
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex-1 min-w-0 pl-3 sm:pl-4 border-l border-[#E1F2E6] dark:border-[#274236]">
+       
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+
+            <h2 className="text-2xl md:text-3xl font-bold text-[#123220] dark:text-[#ecfff4] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
+           Drive Climate-Smart Agriculture at Scale
+          </h2>
+          
+            </div>
+          
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-xl text-[#1A4D2E] dark:text-[#a2ebc4] border-[#CFE8D8] dark:border-[#365545] dark:bg-[#163126]/50"
+              onClick={() =>
+                navigate("/all-radisu", { state: { allRadisuPlayHubIntro: true } })
+              }
+              data-testid="header-all-radisu"
+            >
+              Open Map
+            </Button>
             <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -326,8 +506,10 @@ const Dashboard = () => {
           <h2 className="text-2xl md:text-3xl font-bold text-[#123220] dark:text-[#ecfff4] mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
             Welcome To, Sow & Reap
           </h2>
-          <p className="text-slate-600 dark:text-slate-300 max-w-3xl">
-            Track agricultural sustainability projects across India with geo-drilldown capabilities.
+  
+          <p className="text-slate-600 dark:text-slate-300 max-w-8xl">
+         
+          Monitor, analyze, and scale agricultural sustainability programs with real-time data, geo-spatial intelligence, and carbon impact tracking.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Badge className="bg-white dark:bg-[#163126] text-[#1A4D2E] dark:text-[#a2ebc4] border border-[#CFE8D8] dark:border-[#325846]">Live API data</Badge>
@@ -336,37 +518,19 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Project Cards */}
+        {/* Project Cards — section title lives in sticky header */}
         <div className="mb-10">
-          <div className="mb-8 max-w-2xl">
-            <p
-              className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#3F8F5E] dark:text-[#6effa8]/85 mb-2"
-              style={{ fontFamily: "Manrope, sans-serif" }}
-            >
-              Programs
-            </p>
-            <h3
-              className="text-2xl md:text-[1.75rem] font-bold text-[#123220] dark:text-[#ecfff4] tracking-tight"
-              style={{ fontFamily: "Manrope, sans-serif" }}
-            >
-              Projects by Type
-            </h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
-              Open insights for a program or view everything on the map with district drilldown.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5 md:gap-6 projects-grid">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 projects-grid">
             {projectCards.map((project) => {
               const metric = getProjectMetricDisplay(project.key);
               const valueColor = isDark ? project.valueDark : project.valueLight;
-              return (
+              const card = (
                 <Card
-                  key={project.key}
                   role="button"
                   tabIndex={0}
                   onClick={() => handleProjectClick(project.key)}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       handleProjectClick(project.key);
@@ -448,10 +612,26 @@ const Dashboard = () => {
                           </span>
                         )}
                       </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-3 w-full rounded-xl border-[#CFE8D8] bg-[#f8fcf9] text-[#123220] hover:bg-[#eef7f0] dark:border-[#3d6b52]/55 dark:bg-[#132820] dark:text-[#d9f7e7] dark:hover:bg-[#1a3228]"
+                        data-testid={`project-open-map-${project.key}`}
+                        title="Open interactive map"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openProjectMap(project);
+                        }}
+                      >
+                        Open
+                      </Button>
                     </div>
                   </div>
                 </Card>
               );
+              return <Fragment key={project.key}>{card}</Fragment>;
             })}
           </div>
         </div>

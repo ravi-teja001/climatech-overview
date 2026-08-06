@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { initPosthog } from "@/initPosthog";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
@@ -9,6 +10,11 @@ import VarriInsights from "@/pages/VarriInsights";
 import AgroforestryInsights from "@/pages/AgroforestryInsights";
 import BiocharInsights from "@/pages/BiocharInsights";
 import BiodigesterInsights from "@/pages/BiodigesterInsights";
+import BioGasRajasthanInsights from "@/pages/BioGasRajasthanInsights";
+import BioGasRajasthanMap from "@/pages/BioGasRajasthanMap";
+import MangroveInsights from "@/pages/MangroveInsights";
+import BiocharArtisanalInsights from "@/pages/BiocharArtisanalInsights";
+import AllRadisu from "@/pages/AllRadisu";
 
 // Simple auth context with static user
 export const AuthContext = React.createContext(null);
@@ -45,9 +51,13 @@ export const AuthProvider = ({ children }) => {
 };
 
 function App() {
+  useEffect(() => {
+    initPosthog();
+  }, []);
+
   return (
     <div className="App">
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
         <BrowserRouter>
           <AuthProvider>
             <Routes>
@@ -58,6 +68,12 @@ function App() {
               <Route path="/insights/agroforestry" element={<AgroforestryInsights />} />
               <Route path="/insights/biochar" element={<BiocharInsights />} />
               <Route path="/insights/biodigester" element={<BiodigesterInsights />} />
+              <Route path="/insights/bio-gas-rajasthan" element={<BioGasRajasthanInsights />} />
+              <Route path="/insights/mangroves" element={<MangroveInsights />} />
+              <Route path="/insights/biochar-artisanal" element={<BiocharArtisanalInsights />} />
+              <Route path="/biogas-map" element={<BioGasRajasthanMap />} />
+              <Route path="/all-radisu" element={<AllRadisu />} />
+              <Route path="/map/biochar-artisanal" element={<MapView />} />
               <Route path="/map" element={<MapView />} />
               <Route path="/map/:projectType" element={<MapView />} />
               <Route path="*" element={<Navigate to="/" replace />} />

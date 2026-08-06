@@ -41,16 +41,21 @@ module.exports = function setupProxy(app) {
     override: true,
   });
 
-  const target =
+  const rawTarget =
     process.env.BIOCHAR_API_TARGET ||
     process.env.REACT_APP_BIOCHAR_API_URL ||
     "https://sowandreap-biochara-production.up.railway.app";
+  const target = String(rawTarget)
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/api\/raw-biomass-procurement\/?$/i, "")
+    .replace(/\/+$/, "");
   const token = resolveBiocharTokenFromEnv();
 
   app.use(
     "/biochar-proxy",
     createProxyMiddleware({
-      target: String(target).replace(/\/$/, ""),
+      target: target || String(rawTarget).trim().replace(/\/+$/, ""),
       changeOrigin: true,
       pathRewrite: { "^/biochar-proxy": "" },
       onProxyReq(proxyReq) {

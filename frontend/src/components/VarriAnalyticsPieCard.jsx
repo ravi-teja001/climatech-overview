@@ -134,6 +134,8 @@ export function VarriAnalyticsPieCard({
   fullWidthRow = false,
   /** Optional unit suffix for legend and tooltip values, e.g. " T". */
   valueSuffix = "",
+  /** When false, slice hover tooltip is omitted (e.g. Biochar overview). */
+  showTooltip = true,
 }) {
   const hasData = data?.length > 0;
   const legendEmphasized = Boolean(fullWidthRow);
@@ -192,16 +194,18 @@ export function VarriAnalyticsPieCard({
                     />
                   ))}
                 </Pie>
-                <Tooltip
-                  content={(props) =>
-                    pieSliceTooltip({
-                      ...props,
-                      accentColor: analyticsAccent,
-                      valueSuffix,
-                    })
-                  }
-                  cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
-                />
+                {showTooltip ? (
+                  <Tooltip
+                    content={(props) =>
+                      pieSliceTooltip({
+                        ...props,
+                        accentColor: analyticsAccent,
+                        valueSuffix,
+                      })
+                    }
+                    cursor={{ fill: "rgba(148, 163, 184, 0.12)" }}
+                  />
+                ) : null}
               </PieChart>
             </ResponsiveContainer>
           </div>

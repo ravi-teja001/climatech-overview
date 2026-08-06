@@ -6,6 +6,13 @@ import { Button } from "@/components/ui/button";
 import { VarriAnalyticsPieCard } from "@/components/VarriAnalyticsPieCard";
 import { ArrowLeft, Droplets, Map } from "lucide-react";
 import { getBiodigesterOverviewStats, PROJECT_TYPES } from "@/data/supabaseApi";
+import { BIODIGESTER_HEADLINE_UNITS } from "@/data/biodigesterDisplayKpi";
+import {
+  BIO_GAS_RAJASTHAN_TOTAL,
+  BIO_GAS_RAJASTHAN_BY_DISTRICT,
+  BIO_GAS_RAJASTHAN_BY_BLOCK,
+  BIO_GAS_RAJASTHAN_META,
+} from "@/data/bioGasRajasthanStatic";
 import ThemeToggle from "@/components/ThemeToggle";
 
 const BIODIGESTER_PIE_RAMP = [
@@ -32,8 +39,57 @@ function fillsByAscendingValues(data, ramp = BIODIGESTER_PIE_RAMP) {
   return fills;
 }
 
+const RAJ_REGION = BIO_GAS_RAJASTHAN_META.region;
+
+function mergeRajasthanIntoStateRows(apiRows) {
+  const rows = Array.isArray(apiRows) ? apiRows.map((r) => ({ ...r })) : [];
+  const idx = rows.findIndex((r) => String(r.name || "").toLowerCase() === RAJ_REGION.toLowerCase());
+  if (idx >= 0) {
+    rows[idx] = {
+      ...rows[idx],
+      records: Number(rows[idx].records || 0) + BIO_GAS_RAJASTHAN_TOTAL,
+    };
+  } else {
+    rows.push({ name: RAJ_REGION, records: BIO_GAS_RAJASTHAN_TOTAL });
+  }
+  return rows.sort((a, b) => b.records - a.records);
+}
+
+function rajasthanDistrictInsightRows() {
+  return BIO_GAS_RAJASTHAN_BY_DISTRICT.map((d) => ({
+    name: `${d.name}, ${RAJ_REGION}`,
+    records: d.value,
+  }));
+}
+
+function mergeRajasthanDistrictRows(apiRows) {
+  return [...(Array.isArray(apiRows) ? apiRows : []), ...rajasthanDistrictInsightRows()].sort(
+    (a, b) => b.records - a.records,
+  );
+}
+
+function rajasthanBlockAsSubDistrictRows() {
+  return BIO_GAS_RAJASTHAN_BY_BLOCK.map((b) => ({
+    name: `${b.name}, ${RAJ_REGION}`,
+    records: b.value,
+  }));
+}
+
+function mergeRajasthanSubDistrictRows(apiRows) {
+  return [...(Array.isArray(apiRows) ? apiRows : []), ...rajasthanBlockAsSubDistrictRows()].sort(
+    (a, b) => b.records - a.records,
+  );
+}
+
+function mergeRajasthanStatusRows(apiRows) {
+  return [
+    ...(Array.isArray(apiRows) ? [...apiRows] : []),
+    { name: `${RAJ_REGION} installations`, records: BIO_GAS_RAJASTHAN_TOTAL },
+  ].sort((a, b) => b.records - a.records);
+}
+
 const BiodigesterInsights = () => {
-  const BIODIGESTER_OVERVIEW_CACHE_KEY = "agrigeo.biodigester.overview.v2";
+  const BIODIGESTER_OVERVIEW_CACHE_KEY = "agrigeo.biodigester.overview.v6";
   const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -75,12 +131,45 @@ const BiodigesterInsights = () => {
       return [];
     }
   });
+  const [farmerSubmissions, setFarmerSubmissions] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(BIODIGESTER_OVERVIEW_CACHE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const n = parsed?.farmerSubmissions;
+      return typeof n === "number" && Number.isFinite(n) ? n : null;
+    } catch {
+      return null;
+    }
+  });
+  const [tempUploadTableTotal, setTempUploadTableTotal] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(BIODIGESTER_OVERVIEW_CACHE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const n = parsed?.tempUploadTableTotal;
+      return typeof n === "number" && Number.isFinite(n) ? n : null;
+    } catch {
+      return null;
+    }
+  });
+  const [farmerSubmissionsTableTotal, setFarmerSubmissionsTableTotal] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(BIODIGESTER_OVERVIEW_CACHE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const n = parsed?.farmerSubmissionsTableTotal;
+      return typeof n === "number" && Number.isFinite(n) ? n : null;
+    } catch {
+      return null;
+    }
+  });
 
   const hasCachedData =
     stateRows.length > 0 ||
     districtRows.length > 0 ||
     subDistrictRows.length > 0 ||
-    statusRows.length > 0;
+    statusRows.length > 0 ||
+    farmerSubmissions != null ||
+    tempUploadTableTotal != null ||
+    farmerSubmissionsTableTotal != null;
   const [loading, setLoading] = useState(!hasCachedData);
 
   useEffect(() => {
@@ -99,6 +188,25 @@ const BiodigesterInsights = () => {
         setDistrictRows(overview.districtRows || []);
         setSubDistrictRows(overview.subDistrictRows || []);
         setStatusRows(overview.statusRows || []);
+        const fs =
+          typeof overview.farmerSubmissions === "number" && Number.isFinite(overview.farmerSubmissions)
+            ? overview.farmerSubmissions
+            : typeof overview.totalRecords === "number" && Number.isFinite(overview.totalRecords)
+              ? overview.totalRecords
+              : null;
+        setFarmerSubmissions(fs);
+        const tu =
+          typeof overview.tempUploadTableTotal === "number" &&
+          Number.isFinite(overview.tempUploadTableTotal)
+            ? overview.tempUploadTableTotal
+            : null;
+        const fst =
+          typeof overview.farmerSubmissionsTableTotal === "number" &&
+          Number.isFinite(overview.farmerSubmissionsTableTotal)
+            ? overview.farmerSubmissionsTableTotal
+            : null;
+        setTempUploadTableTotal(tu);
+        setFarmerSubmissionsTableTotal(fst);
         try {
           window.localStorage.setItem(
             BIODIGESTER_OVERVIEW_CACHE_KEY,
@@ -107,6 +215,9 @@ const BiodigesterInsights = () => {
               districtRows: overview.districtRows || [],
               subDistrictRows: overview.subDistrictRows || [],
               statusRows: overview.statusRows || [],
+              farmerSubmissions: fs,
+              tempUploadTableTotal: tu,
+              farmerSubmissionsTableTotal: fst,
             }),
           );
         } catch {
@@ -124,43 +235,73 @@ const BiodigesterInsights = () => {
     };
   }, [isLoggedIn, navigate]); // eslint-disable-line react-hooks/exhaustive-deps -- omit hasCachedData (avoid refetch after hydrate)
 
-  const statePieData = useMemo(
-    () => stateRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
-    [stateRows],
-  );
-  const districtPieData = useMemo(
-    () => districtRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
-    [districtRows],
-  );
-  const mandalPieData = useMemo(
-    () => subDistrictRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
+  const mergedStateRows = useMemo(() => mergeRajasthanIntoStateRows(stateRows), [stateRows]);
+  const mergedDistrictRows = useMemo(() => mergeRajasthanDistrictRows(districtRows), [districtRows]);
+  const mergedSubDistrictRows = useMemo(
+    () => mergeRajasthanSubDistrictRows(subDistrictRows),
     [subDistrictRows],
   );
+  const mergedStatusRows = useMemo(() => mergeRajasthanStatusRows(statusRows), [statusRows]);
+
+  const statePieData = useMemo(
+    () => mergedStateRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
+    [mergedStateRows],
+  );
+  const districtPieData = useMemo(
+    () => mergedDistrictRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
+    [mergedDistrictRows],
+  );
+  const mandalPieData = useMemo(
+    () => mergedSubDistrictRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
+    [mergedSubDistrictRows],
+  );
   const statusPieData = useMemo(
-    () => statusRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
-    [statusRows],
+    () => mergedStatusRows.slice(0, 8).map((r) => ({ name: r.name, value: r.records || 0 })),
+    [mergedStatusRows],
   );
 
   const statePieFills = useMemo(() => fillsByAscendingValues(statePieData), [statePieData]);
   const stateRecordsHeadline = useMemo(
-    () => stateRows.reduce((s, r) => s + Number(r.records || 0), 0),
-    [stateRows],
+    () => mergedStateRows.reduce((s, r) => s + Number(r.records || 0), 0),
+    [mergedStateRows],
   );
   const districtRecordsHeadline = useMemo(
-    () => districtRows.reduce((s, r) => s + Number(r.records || 0), 0),
-    [districtRows],
+    () => mergedDistrictRows.reduce((s, r) => s + Number(r.records || 0), 0),
+    [mergedDistrictRows],
   );
   const mandalRecordsHeadline = useMemo(
-    () => subDistrictRows.reduce((s, r) => s + Number(r.records || 0), 0),
-    [subDistrictRows],
+    () => mergedSubDistrictRows.reduce((s, r) => s + Number(r.records || 0), 0),
+    [mergedSubDistrictRows],
   );
   const statusRecordsHeadline = useMemo(
-    () => statusRows.reduce((s, r) => s + Number(r.records || 0), 0),
-    [statusRows],
+    () => mergedStatusRows.reduce((s, r) => s + Number(r.records || 0), 0),
+    [mergedStatusRows],
   );
+
+  const combinedTableRecordCount = useMemo(() => {
+    if (farmerSubmissions == null) return null;
+    return farmerSubmissions + BIO_GAS_RAJASTHAN_TOTAL;
+  }, [farmerSubmissions]);
   const districtPieFills = useMemo(() => fillsByAscendingValues(districtPieData), [districtPieData]);
   const mandalPieFills = useMemo(() => fillsByAscendingValues(mandalPieData), [mandalPieData]);
   const statusPieFills = useMemo(() => fillsByAscendingValues(statusPieData), [statusPieData]);
+
+  /** Match All-radisu / MapView peer drill: land on top state by submissions (includes Rajasthan totals). */
+  const biodigesterMapOpenState = useMemo(() => {
+    const sorted = [...mergedStateRows].sort(
+      (a, b) => Number(b.records || 0) - Number(a.records || 0),
+    );
+    const top = sorted[0];
+    const drillLabel = String(top?.name || "Karnataka").trim() || "Karnataka";
+    const markerKey = drillLabel.toLowerCase().replace(/\s+/g, " ").replace(/[^a-z0-9 ]/g, "");
+    return {
+      mapviewIndiaPeerDrill: {
+        projectType: "biodigester",
+        markerKey,
+        drillLabel,
+      },
+    };
+  }, [mergedStateRows]);
 
   const theme = useMemo(
     () =>
@@ -243,7 +384,7 @@ const BiodigesterInsights = () => {
             <Button
               className="rounded-xl text-white shadow-md border-0 transition-all hover:brightness-110 active:brightness-95"
               style={{ backgroundColor: theme.accent }}
-              onClick={() => navigate("/map/biodigester")}
+              onClick={() => navigate("/map/biodigester", { state: biodigesterMapOpenState })}
             >
               <Map className="w-4 h-4 mr-2" />
               Open map
@@ -254,26 +395,53 @@ const BiodigesterInsights = () => {
 
       <main className="max-w-7xl mx-auto px-6 py-10">
         <section className="space-y-5">
-          <div className="border-l-4 pl-5 py-0.5" style={{ borderColor: theme.accent }}>
-            <h2
-              className="text-xl font-semibold tracking-tight flex flex-wrap items-baseline gap-3"
-              style={{ fontFamily: "Manrope, sans-serif", color: theme.ink }}
+          <div className="space-y-4">
+            <div
+              className="flex flex-wrap items-center gap-4 rounded-xl border px-4 py-3.5 sm:gap-5 sm:px-5 sm:py-4"
+              style={{
+                backgroundColor: isDark ? "rgba(6, 22, 20, 0.55)" : "#ecfdf5",
+                borderColor: isDark ? theme.border : "#bbf7d0",
+              }}
             >
-              <span>Farmer Submissions</span>
-              <span className="text-lg font-bold tabular-nums" style={{ color: theme.accent }}>
-                1,100 UNITS
+              <div
+                className="w-1.5 min-h-[2.75rem] shrink-0 rounded-full self-stretch sm:min-h-[3rem]"
+                style={{ backgroundColor: theme.accent }}
+                aria-hidden
+              />
+              <h2
+                className="min-w-0 flex-1 text-base font-semibold tracking-tight sm:text-lg"
+                style={{ fontFamily: "Manrope, sans-serif", color: theme.ink }}
+              >
+                Farmer Submissions
+              </h2>
+              <span
+                className="shrink-0 text-lg font-bold tabular-nums tracking-tight sm:text-xl"
+                style={{ color: theme.accent }}
+              >
+                {loading
+                  ? "…"
+                  : `${BIODIGESTER_HEADLINE_UNITS.toLocaleString()} UNITS INSTALLED`}
               </span>
-            </h2>
-            <p className="text-sm mt-1.5 leading-relaxed" style={{ color: theme.inkMuted }}>
-            
+            </div>
+            <p className="text-sm leading-relaxed pl-1" style={{ color: theme.inkMuted }}>
+              Map and charts below use{" "}
+              <span className="font-medium" style={{ color: theme.ink }}>
+                {loading && combinedTableRecordCount == null
+                  ? "…"
+                  : combinedTableRecordCount != null
+                    ? `${combinedTableRecordCount.toLocaleString()} records`
+                    : "—"}
+              </span>{" "}
+              in Andhra Pradesh, Karnataka, Odisha and {RAJ_REGION} (merged biodigester tables, including{" "}
+              {RAJ_REGION.toLowerCase()} installations).
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch">
             <VarriAnalyticsPieCard
               title="State wise Farmer"
-              titleCount={!loading || stateRows.length > 0 ? stateRecordsHeadline : undefined}
-              subtitle="Farmer submissions grouped by inferred state"
+              titleCount={!loading ? stateRecordsHeadline : undefined}
+              subtitle=""
               data={statePieData}
               fills={statePieFills}
               loading={loading}
@@ -283,8 +451,8 @@ const BiodigesterInsights = () => {
             />
             <VarriAnalyticsPieCard
               title="Districts Wise"
-              titleCount={!loading || districtRows.length > 0 ? districtRecordsHeadline : undefined}
-              subtitle="Districts with the most biodigester records"
+              titleCount={!loading ? districtRecordsHeadline : undefined}
+              subtitle=""
               data={districtPieData}
               fills={districtPieFills}
               loading={loading}
@@ -294,8 +462,8 @@ const BiodigesterInsights = () => {
             />
             <VarriAnalyticsPieCard
               title="Mandals / Talukas Wise"
-              titleCount={!loading || subDistrictRows.length > 0 ? mandalRecordsHeadline : undefined}
-              subtitle="Sub-district units with the highest submission counts"
+              titleCount={!loading ? mandalRecordsHeadline : undefined}
+              subtitle=""
               data={mandalPieData}
               fills={mandalPieFills}
               loading={loading}
@@ -305,8 +473,8 @@ const BiodigesterInsights = () => {
             />
             <VarriAnalyticsPieCard
               title="Farmer submissions"
-              titleCount={!loading || statusRows.length > 0 ? statusRecordsHeadline : undefined}
-              subtitle="Distribution by installation / delivery status fields"
+              titleCount={!loading ? statusRecordsHeadline : undefined}
+              subtitle=""
               data={statusPieData}
               fills={statusPieFills}
               loading={loading}

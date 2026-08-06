@@ -10,6 +10,7 @@ import {
   getBiocharTempUploadOverviewStats,
   PROJECT_TYPES,
   BIOCHAR_STOCK_SUBDISTRICTS,
+  BIOCHAR_STAKEHOLDER_NET_WEIGHT_TONS,
 } from "@/data/supabaseApi";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -37,16 +38,86 @@ function fillsByAscendingValues(data, ramp = BIOCHAR_PIE_RAMP) {
   return fills;
 }
 
-/** Omitted from overview district / sub-district charts only (data still in API/cache). */
-const BIOCHAR_OVERVIEW_DISTRICT_EXCLUDE = new Set(["Hyderabad, Telangana"]);
-const BIOCHAR_OVERVIEW_SUBDISTRICT_EXCLUDE = new Set(["Gachibowli, Hyderabad"]);
-
 /** Match source labels case-insensitively; spaces → underscores (e.g. "Chilli stalks" → chilli_stalks). */
 const normBiocharSourceChartKey = (name) =>
   String(name || "")
     .trim()
     .toLowerCase()
     .replace(/\s+/g, "_");
+
+/** Stakeholder headline total; slice values scale proportionally from API totals. */
+const BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS = BIOCHAR_STAKEHOLDER_NET_WEIGHT_TONS;
+
+/** Fixed “Total Net Weight” state split when AP + Telangana both appear (sums to display total). */
+const BIOCHAR_STATE_STAKEHOLDER_TS_T = 8521;
+const BIOCHAR_STATE_STAKEHOLDER_AP_T =
+  BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS - BIOCHAR_STATE_STAKEHOLDER_TS_T;
+
+const normBiocharStateChartKey = (name) =>
+  String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+function biocharStakeholderStatePieFromSlices(slices) {
+  if (!Array.isArray(slices) || slices.length === 0) return null;
+  let apName = null;
+  let tsName = null;
+  for (const s of slices) {
+    const k = normBiocharStateChartKey(s.name);
+    if (k === "andhra pradesh") apName = s.name;
+    if (k === "telangana") tsName = s.name;
+  }
+  if (!apName || !tsName) return null;
+  return [
+    { name: apName, value: BIOCHAR_STATE_STAKEHOLDER_AP_T },
+    { name: tsName, value: BIOCHAR_STATE_STAKEHOLDER_TS_T },
+  ];
+}
+
+/** Fixed “Source of Biomass” split when both sources appear (sums to {@link BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS}). */
+const BIOCHAR_SOURCE_STAKEHOLDER_JULIFLORA_T = 330;
+const BIOCHAR_SOURCE_STAKEHOLDER_COTTON_T =
+  BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS - BIOCHAR_SOURCE_STAKEHOLDER_JULIFLORA_T;
+
+/**
+ * If the chart includes cotton_stalks and juliflora, return two slices with stakeholder tons; else null.
+ */
+function biocharStakeholderSourcePieFromSlices(slices) {
+  if (!Array.isArray(slices) || slices.length === 0) return null;
+  let cottonName = null;
+  let juliName = null;
+  for (const s of slices) {
+    const k = normBiocharSourceChartKey(s.name);
+    if (k === "cotton_stalks") cottonName = s.name;
+    if (k === "juliflora") juliName = s.name;
+  }
+  if (!cottonName || !juliName) return null;
+  return [
+    { name: cottonName, value: BIOCHAR_SOURCE_STAKEHOLDER_COTTON_T },
+    { name: juliName, value: BIOCHAR_SOURCE_STAKEHOLDER_JULIFLORA_T },
+  ];
+}
+
+/** Integer slice values that sum exactly to targetTotal (largest slice absorbs rounding drift). */
+function scalePieSlicesToTotal(slices, targetTotal) {
+  if (!Array.isArray(slices) || slices.length === 0) return slices;
+  const t = Math.round(Number(targetTotal));
+  if (!Number.isFinite(t) || t <= 0) return slices;
+  const vals = slices.map((s) => Math.max(0, Number(s.value || 0)));
+  const sum = vals.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return slices.map((s) => ({ ...s, value: 0 }));
+  const rounded = vals.map((v) => Math.round((v / sum) * t));
+  let drift = t - rounded.reduce((a, b) => a + b, 0);
+  const maxIdx = rounded.reduce((best, v, i, arr) => (v > arr[best] ? i : best), 0);
+  rounded[maxIdx] = Math.max(0, rounded[maxIdx] + drift);
+  return slices.map((s, i) => ({ ...s, value: rounded[i] }));
+}
+
+/** Omitted from overview district / sub-district charts only (data still in API/cache). */
+const BIOCHAR_OVERVIEW_DISTRICT_EXCLUDE = new Set(["Hyderabad, Telangana"]);
+const BIOCHAR_OVERVIEW_SUBDISTRICT_EXCLUDE = new Set(["Gachibowli, Hyderabad"]);
+
 const BIOCHAR_OVERVIEW_SOURCE_EXCLUDE_KEYS = new Set(["chilli_stalks"]);
 
 const BiocharInsights = () => {
@@ -253,13 +324,6 @@ const BiocharInsights = () => {
     [tempUploadStateRows],
   );
 
-  const statePieFills = useMemo(() => fillsByAscendingValues(statePieData), [statePieData]);
-  const districtPieFills = useMemo(() => fillsByAscendingValues(districtPieData), [districtPieData]);
-  const subDistrictPieFills = useMemo(
-    () => fillsByAscendingValues(subDistrictPieData),
-    [subDistrictPieData],
-  );
-  const sourcePieFills = useMemo(() => fillsByAscendingValues(sourcePieData), [sourcePieData]);
   const tempUploadPieFills = useMemo(
     () => fillsByAscendingValues(tempUploadPieData),
     [tempUploadPieData],
@@ -291,6 +355,88 @@ const BiocharInsights = () => {
         .filter((r) => !BIOCHAR_OVERVIEW_SOURCE_EXCLUDE_KEYS.has(normBiocharSourceChartKey(r.name)))
         .reduce((s, r) => s + Number(r.records || 0), 0),
     [sourceRows],
+  );
+
+  const biocharInsightsScaleK = useMemo(() => {
+    const raw = biocharHeadlineTotalNetWeight;
+    if (!raw || !Number.isFinite(raw) || raw <= 0) return null;
+    return BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS / raw;
+  }, [biocharHeadlineTotalNetWeight]);
+
+  const biocharHeadlineDisplayTons = useMemo(
+    () => (biocharInsightsScaleK != null ? BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS : null),
+    [biocharInsightsScaleK],
+  );
+
+  const stateStakeholderFixed = useMemo(
+    () => biocharStakeholderStatePieFromSlices(statePieData),
+    [statePieData],
+  );
+
+  const statePieDisplay = useMemo(() => {
+    if (biocharInsightsScaleK == null) return statePieData;
+    if (stateStakeholderFixed) return stateStakeholderFixed;
+    return scalePieSlicesToTotal(statePieData, BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS);
+  }, [statePieData, biocharInsightsScaleK, stateStakeholderFixed]);
+
+  const districtPieDisplayTarget = useMemo(() => {
+    if (biocharInsightsScaleK == null) return null;
+    return Math.round(biocharHeadlineDistrictTons * biocharInsightsScaleK);
+  }, [biocharHeadlineDistrictTons, biocharInsightsScaleK]);
+
+  const districtPieDisplay = useMemo(() => {
+    if (biocharInsightsScaleK == null) return districtPieData;
+    const t = districtPieDisplayTarget;
+    if (t == null || t <= 0) return districtPieData;
+    return scalePieSlicesToTotal(districtPieData, t);
+  }, [districtPieData, districtPieDisplayTarget, biocharInsightsScaleK]);
+
+  const clusterPieDisplayTarget = useMemo(() => {
+    if (biocharInsightsScaleK == null) return null;
+    return Math.max(0, Math.round(biocharHeadlineSubDistrictTons * biocharInsightsScaleK));
+  }, [biocharHeadlineSubDistrictTons, biocharInsightsScaleK]);
+
+  const subDistrictPieDisplay = useMemo(() => {
+    if (biocharInsightsScaleK == null) return subDistrictPieData;
+    const t = clusterPieDisplayTarget;
+    if (t == null || t <= 0) return subDistrictPieData;
+    return scalePieSlicesToTotal(subDistrictPieData, t);
+  }, [subDistrictPieData, clusterPieDisplayTarget, biocharInsightsScaleK]);
+
+  const sourceStakeholderFixed = useMemo(
+    () => biocharStakeholderSourcePieFromSlices(sourcePieData),
+    [sourcePieData],
+  );
+
+  const sourcePieDisplayTarget = useMemo(() => {
+    if (biocharInsightsScaleK == null) return null;
+    if (sourceStakeholderFixed) return BIOCHAR_INSIGHTS_DISPLAY_TOTAL_TONS;
+    return Math.max(0, Math.round(biocharHeadlineSourceTons * biocharInsightsScaleK));
+  }, [biocharInsightsScaleK, sourceStakeholderFixed, biocharHeadlineSourceTons]);
+
+  const sourcePieDisplay = useMemo(() => {
+    if (biocharInsightsScaleK == null) return sourcePieData;
+    if (sourceStakeholderFixed) return sourceStakeholderFixed;
+    const t = sourcePieDisplayTarget;
+    if (t == null || t <= 0) return sourcePieData;
+    return scalePieSlicesToTotal(sourcePieData, t);
+  }, [sourcePieData, sourcePieDisplayTarget, biocharInsightsScaleK, sourceStakeholderFixed]);
+
+  const statePieDisplayFills = useMemo(
+    () => fillsByAscendingValues(statePieDisplay),
+    [statePieDisplay],
+  );
+  const districtPieDisplayFills = useMemo(
+    () => fillsByAscendingValues(districtPieDisplay),
+    [districtPieDisplay],
+  );
+  const subDistrictPieDisplayFills = useMemo(
+    () => fillsByAscendingValues(subDistrictPieDisplay),
+    [subDistrictPieDisplay],
+  );
+  const sourcePieDisplayFills = useMemo(
+    () => fillsByAscendingValues(sourcePieDisplay),
+    [sourcePieDisplay],
   );
 
   const biocharHeadlineTempUploadTons = useMemo(() => {
@@ -393,12 +539,14 @@ const BiocharInsights = () => {
                 <Flame className="w-6 h-6" style={{ color: theme.forest }} />
               </div>
               <div>
-                <h1
-                  className="font-bold text-xl tracking-tight"
-                  style={{ fontFamily: "Manrope, sans-serif", color: theme.ink }}
-                >
-                  Biochar overview
-                </h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1
+                    className="font-bold text-xl tracking-tight"
+                    style={{ fontFamily: "Manrope, sans-serif", color: theme.ink }}
+                  >
+                    Biochar overview
+                  </h1>
+                </div>
                 <p className="text-xs mt-0.5" style={{ color: theme.inkMuted }}>
                   {cfg.fullName}
                 </p>
@@ -428,7 +576,10 @@ const BiocharInsights = () => {
             >
               <span>Total Collected Biomass</span>
               <span className="text-lg font-bold tabular-nums" style={{ color: theme.forest }}>
-                {Number(biocharHeadlineTotalNetWeight || 0).toLocaleString()} TONS
+                {Number(
+                  (biocharHeadlineDisplayTons ?? biocharHeadlineTotalNetWeight) || 0,
+                ).toLocaleString()}{" "}
+                TONS
               </span>
             </h2>
             <p className="text-sm mt-1.5 leading-relaxed" style={{ color: theme.inkMuted }}>
@@ -439,16 +590,21 @@ const BiocharInsights = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch">
             <VarriAnalyticsPieCard
               title="Total Net Weight"
-              titleCount={!loading || stateRows.length > 0 ? biocharHeadlineTotalNetWeight : undefined}
+              titleCount={
+                !loading || stateRows.length > 0
+                  ? biocharHeadlineDisplayTons ?? biocharHeadlineTotalNetWeight
+                  : undefined
+              }
               titleCountSuffix=" T"
-              subtitle="Raw biomass procurement net weight collected by state (tons)"
-              data={statePieData}
-              fills={statePieFills}
+              subtitle=""
+              data={statePieDisplay}
+              fills={statePieDisplayFills}
               loading={loading}
               analyticsBg={theme.analyticsBg}
               analyticsSubtitle={theme.analyticsSubtitle}
               analyticsAccent={theme.analyticsAccent}
               valueSuffix=" T"
+              showTooltip={false}
             />
             {/* <VarriAnalyticsPieCard
               title="Temp upload (staging)"
@@ -467,42 +623,57 @@ const BiocharInsights = () => {
             /> */}
             <VarriAnalyticsPieCard
               title="Top Districts"
-              titleCount={!loading || districtRows.length > 0 ? biocharHeadlineDistrictTons : undefined}
+              titleCount={
+                !loading || districtRows.length > 0
+                  ? districtPieDisplayTarget ?? biocharHeadlineDistrictTons
+                  : undefined
+              }
               titleCountSuffix=" T"
-              subtitle="Highest net-weight districts across the biochar dataset"
-              data={districtPieData}
-              fills={districtPieFills}
+              subtitle=""
+              data={districtPieDisplay}
+              fills={districtPieDisplayFills}
               loading={loading}
               analyticsBg={theme.analyticsBg}
               analyticsSubtitle={theme.analyticsSubtitle}
               analyticsAccent={theme.analyticsAccent}
               valueSuffix=" T"
+              showTooltip={false}
             />
             <VarriAnalyticsPieCard
               title="Clusters Wise"
-              titleCount={!loading || subDistrictRows.length > 0 ? biocharHeadlineSubDistrictTons : undefined}
+              titleCount={
+                !loading || subDistrictRows.length > 0
+                  ? clusterPieDisplayTarget ?? biocharHeadlineSubDistrictTons
+                  : undefined
+              }
               titleCountSuffix=" T"
-              subtitle="Four procurement stock points: Muthyalampadu, Madinapadu, Tanged, Mellacheruvu (tons)"
-              data={subDistrictPieData}
-              fills={subDistrictPieFills}
+              subtitle=""
+              data={subDistrictPieDisplay}
+              fills={subDistrictPieDisplayFills}
               loading={loading}
               analyticsBg={theme.analyticsBg}
               analyticsSubtitle={theme.analyticsSubtitle}
               analyticsAccent={theme.analyticsAccent}
               valueSuffix=" T"
+              showTooltip={false}
             />
             <VarriAnalyticsPieCard
               title="Source of Biomass"
-              titleCount={!loading || sourceRows.length > 0 ? biocharHeadlineSourceTons : undefined}
+              titleCount={
+                !loading || sourceRows.length > 0
+                  ? sourcePieDisplayTarget ?? biocharHeadlineSourceTons
+                  : undefined
+              }
               titleCountSuffix=" T"
-              subtitle="Net weight contribution by biomass source category"
-              data={sourcePieData}
-              fills={sourcePieFills}
+              subtitle=""
+              data={sourcePieDisplay}
+              fills={sourcePieDisplayFills}
               loading={loading}
               analyticsBg={theme.analyticsBg}
               analyticsSubtitle={theme.analyticsSubtitle}
               analyticsAccent={theme.analyticsAccent}
               valueSuffix=" T"
+              showTooltip={false}
             />
           </div>
         </section>

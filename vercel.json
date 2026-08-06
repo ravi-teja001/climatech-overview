@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "buildCommand": "cd frontend && npm run build",
+  "outputDirectory": "frontend/build",
+  "installCommand": "cd frontend && npm install",
+  "build": {
+    "env": {
+      "REACT_APP_BIOCHAR_DEMO_MODE": "true",
+      "REACT_APP_BIOCHAR_USE_PROXY": "true",
+      "REACT_APP_POSTHOG_KEY": "phc_xAvL2Iq4tFmANRE7kzbKwaSqp1HJjN7x48s3vr0CMjs",
+      "REACT_APP_POSTHOG_HOST": "https://us.i.posthog.com"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/((?!api/|static/|favicon.ico|manifest.json|asset-manifest.json|logo192.png|logo512.png|robots.txt).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

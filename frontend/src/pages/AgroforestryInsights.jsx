@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { VarriAnalyticsPieCard } from "@/components/VarriAnalyticsPieCard";
 import { ArrowLeft, Map, Trees } from "lucide-react";
 import {
-  getAgroforestryStatsByDistrict,
+  getAgroforestryFastDistrictMarkers,
   getAgroforestryStatsByBlock,
   getAgroforestryUniqueVillageCountByDistrict,
   getAgroforestryTotalRecordCount,
@@ -110,9 +110,7 @@ const AgroforestryInsights = () => {
     (async () => {
       setLoading(!hasCachedData);
       try {
-        const districts = await getAgroforestryStatsByDistrict({
-          includeUnmappedDistricts: true,
-        });
+        const districts = await getAgroforestryFastDistrictMarkers();
         if (cancelled) return;
         const sorted = [...(districts || [])].sort(
           (a, b) => (b.total_projects || 0) - (a.total_projects || 0),
@@ -122,6 +120,8 @@ const AgroforestryInsights = () => {
           records: d.total_projects || 0,
         }));
         setDistrictRows(dr);
+        // District overview is ready; deeper block/village analytics continue in the background.
+        setLoading(false);
 
         const hubOrder = [...AGRO_MAP_DISTRICTS];
         const blockStatsByHub = await Promise.all(
@@ -323,7 +323,16 @@ const AgroforestryInsights = () => {
             <Button
               className="rounded-xl text-white shadow-md border-0 transition-all hover:brightness-110 active:brightness-95"
               style={{ backgroundColor: theme.forest }}
-              onClick={() => navigate("/map/agroforestry")}
+              onClick={() =>
+                navigate("/map/agroforestry", {
+                  state: {
+                    mapviewIndiaPeerDrill: {
+                      projectType: "agroforestry",
+                      mode: "state-overview",
+                    },
+                  },
+                })
+              }
             >
               <Map className="w-4 h-4 mr-2" />
               Open map
@@ -367,7 +376,7 @@ const AgroforestryInsights = () => {
                   ? totalFarmersHeadline
                   : undefined
               }
-              subtitle="By district (full upload table): Mysuru, Hassan, Mandya, plus “Other districts” for any other district text. Map L0 shows the three hubs only."
+              subtitle=""
               data={recordsPieData}
               fills={recordsPieFills}
               loading={loading}
@@ -376,7 +385,7 @@ const AgroforestryInsights = () => {
             <VarriAnalyticsPieCard
               title="Taluku Wise"
               titleCount={topBlocksPieData.length > 0 ? topBlocksPieTotal : undefined}
-              subtitle="Twelve blocks with the most plantation rows (labels include district)"
+              subtitle=""
               data={topBlocksPieData}
               fills={topBlocksPieFills}
               loading={loading}
@@ -385,7 +394,7 @@ const AgroforestryInsights = () => {
             <VarriAnalyticsPieCard
               title="Mandals per district"
               titleCount={blocksPieData.length > 0 ? blocksPieTotal : undefined}
-              subtitle="Number of distinct block / tehsil names with data in each hub"
+              subtitle=""
               data={blocksPieData}
               fills={blocksPieFills}
               loading={loading}
@@ -394,7 +403,7 @@ const AgroforestryInsights = () => {
             <VarriAnalyticsPieCard
               title="Villages by district"
               titleCount={villagePieData.length > 0 ? villagePieTotal : undefined}
-              subtitle="Approximate distinct village names (paginated from agro upload)"
+              subtitle=""
               data={villagePieData}
               fills={villagePieFills}
               loading={loading}
@@ -408,7 +417,16 @@ const AgroforestryInsights = () => {
             size="lg"
             className="rounded-xl px-10 text-white shadow-lg border-0 transition-all hover:brightness-110 active:brightness-95"
             style={{ backgroundColor: theme.forest }}
-            onClick={() => navigate("/map/agroforestry")}
+            onClick={() =>
+              navigate("/map/agroforestry", {
+                state: {
+                  mapviewIndiaPeerDrill: {
+                    projectType: "agroforestry",
+                    mode: "state-overview",
+                  },
+                },
+              })
+            }
           >
             <Map className="w-5 h-5 mr-2" />
             Continue to map

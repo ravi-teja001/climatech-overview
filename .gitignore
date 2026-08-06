@@ -57,6 +57,7 @@ chainlit.md
 .chainlit
 .ipynb_checkpoints/
 .ac
+.gitconfig
 
 # Deployment
 .vercel
@@ -90,3 +91,4 @@ frontend/node_modules/.cache/default-development/0.pack
 # Environment files
 *.env
 *.env.*
+.env*.local
